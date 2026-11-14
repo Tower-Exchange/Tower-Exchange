@@ -149,3 +149,28 @@ export function LendingAmountInput({
     </div>
   );
 }
+
+export function LendingRiskCheckbox({
+  checked,
+  onChange,
+  disabled,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="mt-3 flex cursor-pointer items-start gap-2 text-[11px] font-light leading-snug text-muted-foreground">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--color-primary)]"
+      />
+      <span>{children}</span>
+    </label>
+  );
+}

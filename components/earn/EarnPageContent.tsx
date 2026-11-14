@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import EarnActionModal, {
   type EarnAction,
 } from "@/components/earn/EarnActionModal";
+import RewardsCard from "@/components/lending/RewardsCard";
 import { useEarnPositions, useEarnVaults } from "@/lib/hooks/useEarn";
 import { useLendingWallet } from "@/lib/hooks/useLendingWallet";
 import {
@@ -13,6 +14,7 @@ import {
   formatPercent,
   formatTokenAmount,
 } from "@/lib/lending/format";
+import { getLendingKit } from "@/lib/lending/kit";
 import type { EarnVault } from "@/lib/lending/types";
 import { getTokenIcon } from "@/lib/tokenIcons";
 
@@ -94,6 +96,35 @@ export default function EarnPageContent() {
           ) : null}
         </div>
       ) : null}
+
+      {vaults
+        .filter(
+          (vault) =>
+            vault.hasRewards && Number(positions[vault.vaultAddress] ?? 0) > 0,
+        )
+        .map((vault) => (
+          <RewardsCard
+            key={vault.vaultAddress}
+            title={`Rewards from ${vault.name}`}
+            source={`earn:${vault.vaultAddress}`}
+            wallet={wallet}
+            loadRewards={async (adapter) =>
+              (
+                await getLendingKit().earn.getClaimRewardsQuote({
+                  from: { adapter, chain: wallet.chain },
+                  vaultAddress: vault.vaultAddress,
+                })
+              ).rewards
+            }
+            claim={async (adapter) => {
+              const result = await getLendingKit().earn.claimRewards({
+                from: { adapter, chain: wallet.chain },
+                vaultAddress: vault.vaultAddress,
+              });
+              return result.status === "claimed" ? result.txHash : null;
+            }}
+          />
+        ))}
 
       <div className="mt-4 overflow-hidden rounded-[20px] border border-border bg-card">
         <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-5 py-3 text-xs font-light text-muted-foreground md:grid">

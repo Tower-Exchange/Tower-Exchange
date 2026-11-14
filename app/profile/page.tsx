@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import TokenTicker from "@/components/TokenTicker";
@@ -17,6 +18,7 @@ import { useTowerNetworkMode } from "@/lib/hooks/useTowerNetworkMode";
 import { uploadProfilePicture, saveProfileData, loadProfileData } from "@/lib/profileService";
 import { AppErrorModal } from "@/components/AppErrorModal";
 import { useRainbowKitAuth } from "@/lib/use-rainbowkit-auth";
+import { isBorrowEnabled, isEarnEnabled } from "@/lib/lending/config";
 import badgeClaimedImage from "@/public/assets/Squire 2.svg";
 import {
   fetchSquireBadgeStatus,
@@ -41,6 +43,12 @@ const profileTabs: Array<{ id: ProfileTab; label: string }> = [
   { id: "activities", label: "Activities" },
   { id: "badges", label: "Badges" },
 ];
+
+// Pulls in Circle's kit, so it loads only when the Positions tab shows it.
+const LendingPositionsCard = dynamic(
+  () => import("@/components/lending/LendingPositionsCard"),
+  { ssr: false },
+);
 
 const ProfileContent = () => {
   const router = useRouter();
@@ -387,6 +395,10 @@ const ProfileContent = () => {
             />
           )}
         </AnimatePresence>
+
+        {activeTab === "positions" && (isEarnEnabled() || isBorrowEnabled()) ? (
+          <LendingPositionsCard />
+        ) : null}
       </main>
       </div>
     </>

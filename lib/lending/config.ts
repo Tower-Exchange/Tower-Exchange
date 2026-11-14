@@ -46,3 +46,11 @@ export const LENDING_USDC_GAS_BUFFER = 0.1;
 export const BORROW_MIN_LIQUIDITY = 100_000;
 export const BORROW_MAX_APY = 1;
 export const BORROW_LOAN_ASSETS = ["USDC", "EURC"];
+
+// Below this much USDC a wallet probably cannot pay Arc network fees.
+export const LENDING_MIN_GAS_USDC = 0.02;
+
+// Public URL Circle posts loan-health changes to (this app's
+// /api/webhooks/circle/borrow). Alerts registration stays hidden until set.
+export const getBorrowWebhookUrl = () =>
+  process.env.NEXT_PUBLIC_BORROW_WEBHOOK_URL?.trim() || null;

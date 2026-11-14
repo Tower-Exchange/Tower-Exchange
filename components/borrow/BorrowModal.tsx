@@ -6,12 +6,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
 import { erc20Abi, formatUnits } from "viem";
 import { useReadContract } from "wagmi";
+import GasNotice from "@/components/lending/GasNotice";
 import LendingModal, {
   LendingAmountInput,
   LendingDetailRow,
+  LendingRiskCheckbox,
 } from "@/components/lending/LendingModal";
 import { ARC_NETWORK_CHAIN_ID, getArcExplorerTxUrl } from "@/lib/arcNetwork";
 import type { useLendingWallet } from "@/lib/hooks/useLendingWallet";
+import { useRiskAcknowledgement } from "@/lib/hooks/useRiskAcknowledgement";
+import { recordLendingActivity } from "@/lib/lending/activity";
 import {
   HEALTH_BAND_CLASS,
   HEALTH_BAND_LABEL,
@@ -48,6 +52,7 @@ export default function BorrowModal({
   // One key per intended borrow: clicking Borrow again after an unclear
   // failure repeats the same request instead of opening a second loan.
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
+  const risk = useRiskAcknowledgement("borrow", wallet.walletAddress);
 
   useEffect(() => {
     setAmount("");
@@ -126,8 +131,19 @@ export default function BorrowModal({
             idempotencyKey,
           });
 
+      const txHash = "txHash" in result ? (result.txHash ?? null) : null;
+
+      risk.persist();
+      recordLendingActivity({
+        walletAddress: wallet.walletAddress,
+        type: "Borrow",
+        token: market.loanSymbol,
+        amount,
+        mode: wallet.mode,
+        transactionHash: txHash,
+      });
       setRetryable(null);
-      setDone({ txHash: "txHash" in result ? (result.txHash ?? null) : null });
+      setDone({ txHash });
       onCompleted();
     } catch (submitError) {
       console.error("Borrow failed", submitError);
@@ -242,6 +258,19 @@ export default function BorrowModal({
             on Tower.
           </p>
 
+          {risk.needsAcknowledgement ? (
+            <LendingRiskCheckbox
+              checked={risk.checked}
+              onChange={risk.setChecked}
+              disabled={submitting}
+            >
+              I understand my collateral can be liquidated and that Tower does
+              not hold or guarantee my funds.
+            </LendingRiskCheckbox>
+          ) : null}
+
+          <GasNotice walletAddress={wallet.walletAddress} mode={wallet.mode} />
+
           {error || warning ? (
             <p className="mt-3 rounded-[14px] bg-red-500/10 px-3 py-2 text-xs text-red-200">
               {error ?? warning}
@@ -255,7 +284,8 @@ export default function BorrowModal({
               submitting ||
               !quote ||
               insufficientCollateral ||
-              exceedsLiquidity
+              exceedsLiquidity ||
+              !risk.acknowledged
             }
             className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:mt-4 sm:h-12"
           >

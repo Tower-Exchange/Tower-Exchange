@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import BorrowModal from "@/components/borrow/BorrowModal";
 import LoanManageModal from "@/components/borrow/LoanManageModal";
+import RewardsCard from "@/components/lending/RewardsCard";
 import TokenPairIcon from "@/components/pool/TokenPairIcon";
 import { useBorrowMarkets, useLoans, type Loan } from "@/lib/hooks/useBorrow";
 import { useLendingWallet } from "@/lib/hooks/useLendingWallet";
@@ -14,6 +15,7 @@ import {
   formatPercent,
   formatTokenAmount,
 } from "@/lib/lending/format";
+import { getLendingKit } from "@/lib/lending/kit";
 import type { BorrowMarket } from "@/lib/lending/types";
 
 export default function BorrowPageContent() {
@@ -152,6 +154,25 @@ export default function BorrowPageContent() {
           )}
         </section>
       ) : null}
+
+      <RewardsCard
+        title="Borrow rewards"
+        source="borrow"
+        wallet={wallet}
+        loadRewards={async (adapter) =>
+          (
+            await getLendingKit().borrow.getClaimRewardsQuote({
+              from: { adapter, chain: wallet.chain },
+            })
+          ).rewards
+        }
+        claim={async (adapter) => {
+          const result = await getLendingKit().borrow.claimRewards({
+            from: { adapter, chain: wallet.chain },
+          });
+          return result.status === "claimed" ? result.txHash : null;
+        }}
+      />
 
       <section className="mt-4 overflow-hidden rounded-[20px] border border-border bg-card">
         <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_auto] gap-3 border-b border-border px-5 py-3 text-xs font-light text-muted-foreground md:grid">

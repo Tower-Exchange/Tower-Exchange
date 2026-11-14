@@ -1,14 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useDebounce } from "use-debounce";
 import { erc20Abi, formatUnits } from "viem";
 import { useReadContract } from "wagmi";
+import GasNotice from "@/components/lending/GasNotice";
 import LendingModal, {
   LendingAmountInput,
   LendingDetailRow,
+  LendingRiskCheckbox,
 } from "@/components/lending/LendingModal";
 import { ARC_NETWORK_CHAIN_ID, getArcExplorerTxUrl } from "@/lib/arcNetwork";
 import type { useLendingWallet } from "@/lib/hooks/useLendingWallet";
+import { useRiskAcknowledgement } from "@/lib/hooks/useRiskAcknowledgement";
+import { recordLendingActivity } from "@/lib/lending/activity";
 import { LENDING_USDC_GAS_BUFFER } from "@/lib/lending/config";
 import {
   formatPercent,
@@ -45,9 +51,11 @@ export default function EarnActionModal({
   onCompleted,
 }: EarnActionModalProps) {
   const [amount, setAmount] = useState("");
+  const [debouncedAmount] = useDebounce(amount, 500);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const risk = useRiskAcknowledgement("earn", wallet.walletAddress);
 
   useEffect(() => {
     setAmount("");
@@ -66,10 +74,6 @@ export default function EarnActionModal({
     query: { enabled: Boolean(vault && wallet.walletAddress) },
   });
 
-  if (!vault) {
-    return null;
-  }
-
   const isDeposit = action === "deposit";
   const walletBalance =
     rawWalletBalance == null
@@ -78,6 +82,50 @@ export default function EarnActionModal({
   const available = isDeposit ? walletBalance : Number(positionBalance);
   const exceedsAvailable =
     available != null && isPositiveAmount(amount) && Number(amount) > available;
+
+  // Preview only: shows what the vault will give back and any fees before
+  // the user signs. It asks the wallet for its address and nothing else.
+  const quoteQuery = useQuery({
+    queryKey: [
+      "earn-quote",
+      wallet.chain,
+      vault?.vaultAddress,
+      action,
+      wallet.walletAddress,
+      debouncedAmount,
+    ],
+    enabled:
+      Boolean(vault && wallet.walletAddress) &&
+      isPositiveAmount(debouncedAmount) &&
+      !exceedsAvailable,
+    queryFn: async () => {
+      const params = {
+        from: { adapter: await wallet.getReadAdapter(), chain: wallet.chain },
+        vaultAddress: vault!.vaultAddress,
+        amount: debouncedAmount,
+      };
+      const kit = getLendingKit();
+
+      if (isDeposit) {
+        const quote = await kit.earn.getDepositQuote(params);
+        return { fees: quote.fees, shares: quote.expectedShares.amount };
+      }
+
+      const quote = await kit.earn.getWithdrawalQuote(params);
+      return { fees: quote.fees, shares: quote.sharesToRedeem.amount };
+    },
+    retry: false,
+    staleTime: 15_000,
+  });
+
+  if (!vault) {
+    return null;
+  }
+
+  const quote =
+    isPositiveAmount(amount) && amount === debouncedAmount
+      ? quoteQuery.data
+      : undefined;
 
   const handleMax = () => {
     if (available == null) {
@@ -107,8 +155,18 @@ export default function EarnActionModal({
       const result = isDeposit
         ? await kit.earn.deposit(params)
         : await kit.earn.withdraw(params);
+      const hash = "txHash" in result ? result.txHash : "";
 
-      setTxHash("txHash" in result ? result.txHash : "");
+      risk.persist();
+      recordLendingActivity({
+        walletAddress: wallet.walletAddress,
+        type: isDeposit ? "Earn Deposit" : "Earn Withdraw",
+        token: vault.asset,
+        amount,
+        mode: wallet.mode,
+        transactionHash: hash || null,
+      });
+      setTxHash(hash);
       onCompleted();
     } catch (submitError) {
       console.error(`Earn ${action} failed`, submitError);
@@ -124,6 +182,12 @@ export default function EarnActionModal({
   };
 
   const title = `${isDeposit ? "Deposit" : "Withdraw"} ${vault.asset}`;
+  const needsRiskTick = isDeposit && risk.needsAcknowledgement;
+  const warning = exceedsAvailable
+    ? `Amount is more than your ${isDeposit ? "wallet balance" : "deposit"}.`
+    : quoteQuery.isError && isPositiveAmount(amount)
+      ? getLendingErrorMessage(quoteQuery.error, "Couldn't get a quote.")
+      : null;
 
   return (
     <LendingModal isOpen onClose={onClose} title={title}>
@@ -168,6 +232,30 @@ export default function EarnActionModal({
           />
 
           <div className="mt-3 space-y-2 rounded-[20px] bg-card px-3.5 py-3 shadow-[inset_0_0_0_1px_#2F2F2F] sm:px-4">
+            <LendingDetailRow
+              label={isDeposit ? "Vault shares you receive" : "Vault shares redeemed"}
+              value={
+                quote
+                  ? formatTokenAmount(quote.shares)
+                  : quoteQuery.isFetching
+                    ? "…"
+                    : "—"
+              }
+            />
+            {quote && quote.fees.length > 0 ? (
+              quote.fees.map((fee, index) => (
+                <LendingDetailRow
+                  key={`${fee.type ?? "fee"}-${index}`}
+                  label={fee.type === "circle" ? "Circle fee" : "Fee"}
+                  value={`${formatTokenAmount(fee.amount)} ${fee.symbol}`}
+                />
+              ))
+            ) : (
+              <LendingDetailRow
+                label={isDeposit ? "Deposit fee" : "Withdrawal fee"}
+                value={quote ? "None" : "—"}
+              />
+            )}
             <LendingDetailRow label="Current APY" value={formatPercent(vault.apy)} />
             <LendingDetailRow label="Vault manager" value={vault.manager ?? "—"} />
             <LendingDetailRow
@@ -184,17 +272,34 @@ export default function EarnActionModal({
             </p>
           ) : null}
 
-          {error || exceedsAvailable ? (
+          {needsRiskTick ? (
+            <LendingRiskCheckbox
+              checked={risk.checked}
+              onChange={risk.setChecked}
+              disabled={submitting}
+            >
+              I understand these risks and that Tower does not hold or
+              guarantee my deposit.
+            </LendingRiskCheckbox>
+          ) : null}
+
+          <GasNotice walletAddress={wallet.walletAddress} mode={wallet.mode} />
+
+          {error || warning ? (
             <p className="mt-3 rounded-[14px] bg-red-500/10 px-3 py-2 text-xs text-red-200">
-              {error ??
-                `Amount is more than your ${isDeposit ? "wallet balance" : "deposit"}.`}
+              {error ?? warning}
             </p>
           ) : null}
 
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={submitting || !isPositiveAmount(amount) || exceedsAvailable}
+            disabled={
+              submitting ||
+              !quote ||
+              exceedsAvailable ||
+              (needsRiskTick && !risk.checked)
+            }
             className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:mt-4 sm:h-12"
           >
             {submitting

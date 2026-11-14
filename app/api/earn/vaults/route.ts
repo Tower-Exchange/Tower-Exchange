@@ -74,6 +74,7 @@ export const GET = withFrontendOriginGate(async (request: NextRequest) => {
             allocationPct: entry.allocationPct ?? 0,
           }))
           .sort((a, b) => b.allocationPct - a.allocationPct),
+        hasRewards: (vault.rewards ?? []).length > 0,
       }))
       .sort((a, b) => b.totalDeposits - a.totalDeposits);
 
