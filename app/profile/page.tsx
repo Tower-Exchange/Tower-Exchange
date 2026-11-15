@@ -36,17 +36,18 @@ import {
   };
 };
 
-type ProfileTab = "positions" | "activities" | "badges";
+type ProfileTab = "positions" | "lending" | "activities" | "badges";
 
 const profileTabs: Array<{ id: ProfileTab; label: string }> = [
   { id: "positions", label: "Positions" },
+  { id: "lending", label: "Lending" },
   { id: "activities", label: "Activities" },
   { id: "badges", label: "Badges" },
 ];
 
-// Pulls in Circle's kit, so it loads only when the Positions tab shows it.
-const LendingPositionsCard = dynamic(
-  () => import("@/components/lending/LendingPositionsCard"),
+// Pulls in Circle's kit, so it loads only when the Lending tab is opened.
+const LendingPortfolio = dynamic(
+  () => import("@/components/lending/LendingPortfolio"),
   { ssr: false },
 );
 
@@ -54,6 +55,7 @@ const ProfileContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<ProfileTab>("positions");
+  const lendingEnabled = isEarnEnabled() || isBorrowEnabled();
   const { authenticated, user } = useRainbowKitAuth();
   const { mode: arcNetworkMode } = useTowerNetworkMode();
   const [chainId, setChainId] = useState<string | null>(null);
@@ -106,12 +108,13 @@ const ProfileContent = () => {
   useEffect(() => {
     if (
       requestedTab === "positions" ||
+      (requestedTab === "lending" && lendingEnabled) ||
       requestedTab === "activities" ||
       requestedTab === "badges"
     ) {
       setActiveTab(requestedTab);
     }
-  }, [requestedTab]);
+  }, [requestedTab, lendingEnabled]);
 
   useEffect(() => {
     const walletAddress = user?.wallet?.address?.trim().toLowerCase();
@@ -355,7 +358,9 @@ const ProfileContent = () => {
           transition={{ duration: 0.5, delay: 0.3 }}
           className="mb-8 flex w-fit items-center gap-1 rounded-xl border border-border bg-card p-1 sm:gap-4"
         >
-          {profileTabs.map((tab) => (
+          {profileTabs
+            .filter((tab) => tab.id !== "lending" || lendingEnabled)
+            .map((tab) => (
             <motion.button
               key={tab.id}
               whileHover={{ scale: 1.02 }}
@@ -380,6 +385,7 @@ const ProfileContent = () => {
               onTotalValueChange={setTotalPortfolioValue}
             />
           )}
+          {activeTab === "lending" && lendingEnabled && <LendingPortfolio />}
           {activeTab === "activities" && (
             <Activities
               isWalletConnected={authenticated}
@@ -396,9 +402,6 @@ const ProfileContent = () => {
           )}
         </AnimatePresence>
 
-        {activeTab === "positions" && (isEarnEnabled() || isBorrowEnabled()) ? (
-          <LendingPositionsCard />
-        ) : null}
       </main>
       </div>
     </>

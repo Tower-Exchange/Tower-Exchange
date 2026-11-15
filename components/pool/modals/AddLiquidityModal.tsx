@@ -164,7 +164,7 @@ export default function AddLiquidityModal({
               type="button"
               onClick={handleAdd}
               disabled={isAdding}
-              className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:mt-4 sm:h-12"
+              className="mt-3 inline-flex h-11 w-full mr-3 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:mt-4 sm:h-12"
             >
               {isAdding ? "Adding..." : "Add"}
             </button>
