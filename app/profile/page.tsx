@@ -356,7 +356,7 @@ const ProfileContent = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="mb-8 flex w-fit items-center gap-1 rounded-xl border border-border bg-card p-1 sm:gap-4"
+          className="mb-8 flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden"
         >
           {profileTabs
             .filter((tab) => tab.id !== "lending" || lendingEnabled)
@@ -366,7 +366,7 @@ const ProfileContent = () => {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => handleTabChange(tab.id)}
-              className={`rounded-lg px-4 py-3 font-medium transition-all sm:px-6 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2.5 text-[13px] font-medium transition-all min-[400px]:px-3 min-[400px]:text-sm sm:px-6 sm:py-3 sm:text-base ${
                 activeTab === tab.id
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:text-foreground"
