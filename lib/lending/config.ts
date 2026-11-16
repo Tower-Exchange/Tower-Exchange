@@ -47,6 +47,9 @@ export const BORROW_MIN_LIQUIDITY = 100_000;
 export const BORROW_MAX_APY = 1;
 export const BORROW_LOAN_ASSETS = ["USDC", "EURC"];
 
+export const isBorrowFeeEnabled = () =>
+  parseBooleanEnv(process.env.NEXT_PUBLIC_BORROW_FEE_ENABLED) ?? true;
+
 // Below this much USDC a wallet probably cannot pay Arc network fees.
 export const LENDING_MIN_GAS_USDC = 0.02;
 

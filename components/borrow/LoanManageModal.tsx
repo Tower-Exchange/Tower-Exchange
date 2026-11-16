@@ -16,7 +16,10 @@ import { ARC_NETWORK_CHAIN_ID, getArcExplorerTxUrl } from "@/lib/arcNetwork";
 import type { Loan } from "@/lib/hooks/useBorrow";
 import type { useLendingWallet } from "@/lib/hooks/useLendingWallet";
 import { recordLendingActivity } from "@/lib/lending/activity";
-import { LENDING_USDC_GAS_BUFFER } from "@/lib/lending/config";
+import {
+  LENDING_USDC_GAS_BUFFER,
+  isBorrowFeeEnabled,
+} from "@/lib/lending/config";
 import {
   HEALTH_BAND_CLASS,
   HEALTH_BAND_LABEL,
@@ -27,7 +30,7 @@ import {
   sanitizeAmountInput,
   truncateAmount,
 } from "@/lib/lending/format";
-import { getLendingKit } from "@/lib/lending/kit";
+import { getLendingKit, getLoanFeeRequestConfig } from "@/lib/lending/kit";
 import type { HealthBand, LendingActivityType } from "@/lib/lending/types";
 
 type LoanAction =
@@ -60,6 +63,8 @@ interface LoanPreview {
   resultingHealthFactor: number | null;
   resultingBand: HealthBand | null;
   liquidationPrice: { token: string; amount: string } | null;
+  // Tower's fee, for actions that borrow.
+  fees: { token: string; amount: string }[];
 }
 
 interface LoanManageModalProps {
@@ -150,8 +155,16 @@ export default function LoanManageModal({
         const quote = await kit.borrow.getBorrowQuote({
           loanId,
           borrowAmount: debouncedAmount,
+          config: getLoanFeeRequestConfig(),
         });
-        return { spend: quote.collateralAmount, ...shared(quote) };
+        return {
+          spend: quote.collateralAmount,
+          fees: quote.fees.map((fee) => ({
+            token: fee.amount.token,
+            amount: fee.amount.amount,
+          })),
+          ...shared(quote),
+        };
       }
       if (action === "repay") {
         const quote = await kit.borrow.getRepayQuote({
@@ -159,7 +172,7 @@ export default function LoanManageModal({
           loanId,
           repayAmount: debouncedAmount,
         });
-        return { spend: null, ...shared(quote) };
+        return { spend: null, fees: [], ...shared(quote) };
       }
       if (action === "addCollateral") {
         const quote = await kit.borrow.getAddCollateralQuote({
@@ -167,7 +180,7 @@ export default function LoanManageModal({
           loanId,
           collateralAmount: debouncedAmount,
         });
-        return { spend: null, ...shared(quote) };
+        return { spend: null, fees: [], ...shared(quote) };
       }
       if (action === "withdrawCollateral") {
         const quote = await kit.borrow.getWithdrawCollateralRepayIfNeededQuote({
@@ -175,11 +188,11 @@ export default function LoanManageModal({
           loanId,
           collateralAmount: debouncedAmount,
         });
-        return { spend: quote.bundledRepayment, ...shared(quote) };
+        return { spend: quote.bundledRepayment, fees: [], ...shared(quote) };
       }
 
       const quote = await kit.borrow.getCloseLoanQuote({ chain, loanId });
-      return { spend: quote.bundledRepayment, ...shared(quote) };
+      return { spend: quote.bundledRepayment, fees: [], ...shared(quote) };
     },
     retry: false,
     staleTime: 15_000,
@@ -298,6 +311,7 @@ export default function LoanManageModal({
             loanId,
             borrowAmount: amount,
             idempotencyKey,
+            config: getLoanFeeRequestConfig(),
           });
         } else if (action === "repay") {
           result = await kit.borrow.repay({
@@ -480,6 +494,22 @@ export default function LoanManageModal({
                 value={
                   preview?.spend
                     ? `${formatTokenAmount(preview.spend.amount)} ${preview.spend.token}`
+                    : "—"
+                }
+              />
+            ) : null}
+            {action === "borrowMore" && isBorrowFeeEnabled() ? (
+              <LendingDetailRow
+                label="Tower fee"
+                value={
+                  preview
+                    ? preview.fees.length > 0
+                      ? preview.fees
+                          .map(
+                            (fee) => `${formatTokenAmount(fee.amount)} ${fee.token}`,
+                          )
+                          .join(" + ")
+                      : "None"
                     : "—"
                 }
               />

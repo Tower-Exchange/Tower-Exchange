@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AppKit } from "@circle-fin/app-kit";
 import { withFrontendOriginGate } from "@/lib/server/frontendRequestGuard";
+import { getCircleApiKey } from "@/lib/server/circleApiKey";
 import {
   getLendingChain,
   isEarnEnabled,
@@ -12,13 +13,6 @@ const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, { expiresAt: number; vaults: EarnVault[] }>();
 
 let kit: AppKit | null = null;
-
-// Optional Circle API key ("App Kits" permission). Keys are per environment,
-// and the SDK refuses them in a browser, so they are only ever used here.
-const getApiKey = (mode: "mainnet" | "testnet") =>
-  (mode === "mainnet"
-    ? process.env.CIRCLE_APP_KITS_API_KEY
-    : process.env.CIRCLE_APP_KITS_TESTNET_API_KEY) || undefined;
 
 export const GET = withFrontendOriginGate(async (request: NextRequest) => {
   if (!isEarnEnabled()) {
@@ -37,26 +31,19 @@ export const GET = withFrontendOriginGate(async (request: NextRequest) => {
 
   try {
     kit ??= new AppKit();
-    const apiKey = getApiKey(mode);
+    const apiKey = getCircleApiKey();
     const result = await kit.earn.exploreVaults({
       chain,
       sortBy: "tvl",
       ...(apiKey ? { config: { apiKey } } : {}),
     });
 
-    // Only vaults Circle marks as guarded, that are open for deposits and
-    // that currently pay a yield. The rest are unvetted, test, low-liquidity
-    // or idle vaults. Testnet vaults are never guarded, so every active one
-    // is listed there.
+    // Every vault is listed. Circle's `circleGuarded` flag travels with it so
+    // the page can mark which ones Circle monitors; guarded vaults come first.
     const vaults: EarnVault[] = result.vaults
-      .filter(
-        (vault) =>
-          vault.status === "active" &&
-          (mode === "testnet" || (vault.circleGuarded && vault.currentApy > 0)),
-      )
       .map((vault) => ({
         vaultAddress: vault.vaultAddress,
-        name: vault.name,
+        name: vault.name?.trim() || `Vault ${vault.vaultAddress.slice(0, 8)}`,
         asset: vault.asset,
         assetAddress: vault.assetAddress,
         apy: vault.currentApy,
@@ -75,8 +62,19 @@ export const GET = withFrontendOriginGate(async (request: NextRequest) => {
           }))
           .sort((a, b) => b.allocationPct - a.allocationPct),
         hasRewards: (vault.rewards ?? []).length > 0,
+        circleGuarded: Boolean(vault.circleGuarded),
+        warnings: (vault.warnings ?? vault.riskSignals?.warnings ?? []).map(
+          (warning: { type: string; level: string }) => ({
+            type: warning.type,
+            level: warning.level,
+          }),
+        ),
       }))
-      .sort((a, b) => b.totalDeposits - a.totalDeposits);
+      .sort(
+        (a, b) =>
+          Number(b.circleGuarded) - Number(a.circleGuarded) ||
+          b.totalDeposits - a.totalDeposits,
+      );
 
     cache.set(chain, { expiresAt: Date.now() + CACHE_TTL_MS, vaults });
     return NextResponse.json({ vaults });

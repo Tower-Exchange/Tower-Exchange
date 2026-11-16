@@ -26,7 +26,8 @@ import {
   isPositiveAmount,
   sanitizeAmountInput,
 } from "@/lib/lending/format";
-import { getLendingKit } from "@/lib/lending/kit";
+import { isBorrowFeeEnabled } from "@/lib/lending/config";
+import { getLendingKit, getLoanFeeRequestConfig } from "@/lib/lending/kit";
 import type { BorrowMarket } from "@/lib/lending/types";
 
 interface BorrowModalProps {
@@ -91,6 +92,7 @@ export default function BorrowModal({
         marketId: market!.marketId,
         walletAddress: wallet.walletAddress as string,
         borrowAmount: debouncedAmount,
+        config: getLoanFeeRequestConfig(),
       }),
     retry: false,
     staleTime: 15_000,
@@ -129,6 +131,7 @@ export default function BorrowModal({
             marketId: market.marketId,
             borrowAmount: amount,
             idempotencyKey,
+            config: getLoanFeeRequestConfig(),
           });
 
       const txHash = "txHash" in result ? (result.txHash ?? null) : null;
@@ -241,6 +244,23 @@ export default function BorrowModal({
                   : "—"
               }
             />
+            {isBorrowFeeEnabled() ? (
+              <LendingDetailRow
+                label="Tower fee"
+                value={
+                  quote
+                    ? quote.fees.length > 0
+                      ? quote.fees
+                          .map(
+                            (fee) =>
+                              `${formatTokenAmount(fee.amount.amount)} ${fee.amount.token}`,
+                          )
+                          .join(" + ")
+                      : "None"
+                    : "—"
+                }
+              />
+            ) : null}
             <LendingDetailRow
               label="Borrow APY (variable)"
               value={formatPercent(quote?.borrowApy ?? market.borrowApy)}

@@ -30,6 +30,8 @@ export function useEarnVaults(mode: BridgeNetworkMode) {
 // Earn Service code for "this wallet has no position in this vault yet".
 const EARN_POSITION_NOT_REGISTERED = 380407;
 
+const POSITION_READ_BATCH = 6;
+
 const isPositionNotRegistered = (error: unknown) =>
   (error as { cause?: { trace?: { earnServiceCode?: number } } })?.cause?.trace
     ?.earnServiceCode === EARN_POSITION_NOT_REGISTERED;
@@ -54,22 +56,31 @@ export function useEarnPositions(options: {
     queryFn: async () => {
       const adapter = await getReadAdapter();
       const kit = getLendingKit();
-      const entries = await Promise.all(
-        vaults.map(async (vault) => {
-          try {
-            const position = await kit.earn.getPosition({
-              from: { adapter, chain },
-              vaultAddress: vault.vaultAddress,
-            });
-            return [vault.vaultAddress, position.currentBalance] as const;
-          } catch (error) {
-            if (isPositionNotRegistered(error)) {
-              return [vault.vaultAddress, "0"] as const;
-            }
-            throw error;
+      const readPosition = async (vault: EarnVault) => {
+        try {
+          const position = await kit.earn.getPosition({
+            from: { adapter, chain },
+            vaultAddress: vault.vaultAddress,
+          });
+          return [vault.vaultAddress, position.currentBalance] as const;
+        } catch (error) {
+          if (isPositionNotRegistered(error)) {
+            return [vault.vaultAddress, "0"] as const;
           }
-        }),
-      );
+          throw error;
+        }
+      };
+
+      // With dozens of vaults, read a few at a time to stay inside the
+      // Earn Service's shared rate limit.
+      const entries: (readonly [string, string])[] = [];
+      for (let i = 0; i < vaults.length; i += POSITION_READ_BATCH) {
+        entries.push(
+          ...(await Promise.all(
+            vaults.slice(i, i + POSITION_READ_BATCH).map(readPosition),
+          )),
+        );
+      }
 
       return Object.fromEntries(entries) as Record<string, string>;
     },

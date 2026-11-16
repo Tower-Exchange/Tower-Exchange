@@ -25,6 +25,7 @@ import {
   truncateAmount,
 } from "@/lib/lending/format";
 import { getLendingKit } from "@/lib/lending/kit";
+import VaultGuardBadge from "@/components/earn/VaultGuardBadge";
 import type { EarnVault } from "@/lib/lending/types";
 
 export type EarnAction = "deposit" | "withdraw";
@@ -56,11 +57,14 @@ export default function EarnActionModal({
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const risk = useRiskAcknowledgement("earn", wallet.walletAddress);
+  // Asked every time, not remembered: each non-guarded vault has its own risks.
+  const [unguardedTicked, setUnguardedTicked] = useState(false);
 
   useEffect(() => {
     setAmount("");
     setError(null);
     setTxHash(null);
+    setUnguardedTicked(false);
   }, [vault?.vaultAddress, action]);
 
   const { data: rawWalletBalance } = useReadContract({
@@ -183,6 +187,8 @@ export default function EarnActionModal({
 
   const title = `${isDeposit ? "Deposit" : "Withdraw"} ${vault.asset}`;
   const needsRiskTick = isDeposit && risk.needsAcknowledgement;
+  const needsUnguardedTick =
+    isDeposit && wallet.mode === "mainnet" && !vault.circleGuarded;
   const warning = exceedsAvailable
     ? `Amount is more than your ${isDeposit ? "wallet balance" : "deposit"}.`
     : quoteQuery.isError && isPositiveAmount(amount)
@@ -191,9 +197,12 @@ export default function EarnActionModal({
 
   return (
     <LendingModal isOpen onClose={onClose} title={title}>
-      <p className="mt-1 text-center text-xs font-light text-muted-foreground">
-        {vault.name}
-      </p>
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs font-light text-muted-foreground">
+        <span>{vault.name}</span>
+        {wallet.mode === "mainnet" ? (
+          <VaultGuardBadge guarded={vault.circleGuarded} />
+        ) : null}
+      </div>
 
       {txHash !== null ? (
         <div className="mt-4 space-y-3 text-center">
@@ -272,6 +281,33 @@ export default function EarnActionModal({
             </p>
           ) : null}
 
+          {needsUnguardedTick ? (
+            <div className="mt-3 rounded-[14px] bg-yellow-500/10 px-3 py-2 text-xs text-yellow-200">
+              <p>
+                Circle does not monitor this vault. Its manager can change how
+                your deposit is used, and its withdrawal terms may differ from
+                guarded vaults.
+              </p>
+              {vault.warnings.length > 0 ? (
+                <p className="mt-1">
+                  Warnings from Circle:{" "}
+                  {vault.warnings
+                    .map((warning) => `${warning.type.replace(/_/g, " ")} (${warning.level.toLowerCase()})`)
+                    .join(", ")}
+                  .
+                </p>
+              ) : null}
+              <LendingRiskCheckbox
+                checked={unguardedTicked}
+                onChange={setUnguardedTicked}
+                disabled={submitting}
+              >
+                I understand this vault is not Circle guarded and I am
+                depositing at my own risk.
+              </LendingRiskCheckbox>
+            </div>
+          ) : null}
+
           {needsRiskTick ? (
             <LendingRiskCheckbox
               checked={risk.checked}
@@ -298,7 +334,8 @@ export default function EarnActionModal({
               submitting ||
               !quote ||
               exceedsAvailable ||
-              (needsRiskTick && !risk.checked)
+              (needsRiskTick && !risk.checked) ||
+              (needsUnguardedTick && !unguardedTicked)
             }
             className="mt-3 inline-flex h-11 w-full mt-3 items-center justify-center rounded-full bg-primary text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:mt-4 sm:h-12"
           >

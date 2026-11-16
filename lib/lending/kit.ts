@@ -1,5 +1,6 @@
 import { AppKit } from "@circle-fin/app-kit";
 import { createViemAdapterFromProvider } from "@circle-fin/adapter-viem-v2/next";
+import { isBorrowFeeEnabled } from "@/lib/lending/config";
 import { createPublicClient, http, type EIP1193Provider } from "viem";
 
 // Circle App Kit for Earn and Borrow. Kept apart from the bridge's AppKit in
@@ -49,3 +50,7 @@ export const createLendingAdapter = (walletClient: WalletClientLike) => {
 };
 
 export type LendingAdapter = ReturnType<typeof createLendingAdapter>;
+
+// Sends a borrow and its quote through Tower's fee route when the fee is on.
+export const getLoanFeeRequestConfig = () =>
+  isBorrowFeeEnabled() ? { baseUrl: window.location.origin } : undefined;

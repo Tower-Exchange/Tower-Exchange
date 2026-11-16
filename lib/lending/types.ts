@@ -15,6 +15,10 @@ export interface EarnVault {
   collateral: { asset: string; allocationPct: number }[];
   // Whether the vault runs a rewards programme on top of its yield.
   hasRewards: boolean;
+  // Whether Circle marks the vault as guarded (monitored by Circle).
+  circleGuarded: boolean;
+  // Risk warnings Circle attaches to the vault, e.g. a long timelock.
+  warnings: { type: string; level: string }[];
 }
 
 export interface BorrowMarket {

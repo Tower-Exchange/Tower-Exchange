@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import EarnActionModal, {
   type EarnAction,
 } from "@/components/earn/EarnActionModal";
+import VaultGuardBadge from "@/components/earn/VaultGuardBadge";
 import RewardsCard from "@/components/lending/RewardsCard";
 import { useEarnPositions, useEarnVaults } from "@/lib/hooks/useEarn";
 import { useLendingWallet } from "@/lib/hooks/useLendingWallet";
@@ -126,7 +127,16 @@ export default function EarnPageContent() {
           />
         ))}
 
-      <div className="mt-4 overflow-hidden rounded-[20px] border border-border bg-card">
+      {wallet.mode === "mainnet" ? (
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-light text-muted-foreground">
+          <VaultGuardBadge guarded />
+          vaults are monitored by Circle. Vaults marked
+          <VaultGuardBadge guarded={false} />
+          are listed too but are not monitored, so they carry more risk.
+        </p>
+      ) : null}
+
+      <div className="mt-3 overflow-hidden rounded-[20px] border border-border bg-card">
         <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1.4fr] gap-3 border-b border-border px-5 py-3 text-xs font-light text-muted-foreground md:grid">
           <span>Vault</span>
           <span>APY</span>
@@ -168,9 +178,19 @@ export default function EarnPageContent() {
                     />
                   ) : null}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {vault.name}
-                    </p>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {vault.name}
+                      </p>
+                      {wallet.mode === "mainnet" ? (
+                        <VaultGuardBadge guarded={vault.circleGuarded} />
+                      ) : null}
+                      {vault.status === "low_liquidity" ? (
+                        <span className="inline-flex shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          Low liquidity
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate text-xs font-light text-muted-foreground">
                       {vault.manager ? `Managed by ${vault.manager}` : vault.asset}
                       {vault.collateral.length > 0
@@ -218,7 +238,13 @@ export default function EarnPageContent() {
                   <button
                     type="button"
                     onClick={() => openAction(vault, "deposit")}
-                    className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-black transition-colors hover:bg-primary/90 md:flex-none"
+                    disabled={vault.status === "low_liquidity"}
+                    title={
+                      vault.status === "low_liquidity"
+                        ? "This vault has too little liquidity to deposit into safely."
+                        : undefined
+                    }
+                    className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-black transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground md:flex-none"
                   >
                     Deposit
                   </button>
