@@ -9,7 +9,7 @@ const SUPPORTED_CHAINS = [
     key: "arc-testnet",
     type: "evm",
     nativeCurrency: { name: "USD Coin", symbol: "USDC", decimals: 18 },
-    rpcUrl: "https://rpc.testnet.arc.network",
+    rpcUrl: "https://rpc.testnet.arc.io",
     explorerUrl: "https://testnet.arcscan.app",
     supportedFeatures: ["swaps", "bridge", "rpc-proxy", "wallet-balance"],
   },
@@ -131,7 +131,7 @@ const SUPPORTED_CHAINS = [
     type: "evm",
     nativeCurrency: { name: "USD Coin", symbol: "USDC", decimals: 18 },
     rpcUrl: "https://rpc.mainnet.arc.io",
-    explorerUrl: "https://explorer.arc.io",
+    explorerUrl: "https://arc.etherscan.io",
     supportedFeatures: ["bridge", "rpc-proxy", "wallet-balance"],
   },
   {

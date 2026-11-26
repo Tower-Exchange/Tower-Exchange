@@ -20,8 +20,12 @@ import {
   Layers,
 } from "lucide-react";
 import { useWalletClient } from "wagmi";
+import { formatUnits } from "viem";
 import SettingsModal from "@/components/SettingsModal";
+import GasAccountPanel from "@/components/bridge/GasAccountPanel";
 import useBridge from "@/lib/hooks/useBridge";
+import useGasAccount from "@/lib/hooks/useGasAccount";
+import { GAS_ACCOUNT_GAS_BUFFER, USDC_DECIMALS } from "@/lib/paymaster/config";
 import {
   SUPPORTED_CHAINS,
   ensureWalletOnBridgeChain,
@@ -34,7 +38,6 @@ import {
   getBridgeTokenAddress,
   getBridgeTransactionUrl,
   getBridgeNetworkMode,
-  isNativeArcUsdcChain,
   isSolanaBridgeChain,
   remapChainForNetwork,
 } from "@/lib/bridgeNetworks";
@@ -219,18 +222,54 @@ export default function BridgePageContent({
 }) {
   if (!isEvmBridgeEnabled() && !isSolanaBridgeEnabled()) {
     return (
-      <div className="rounded-2xl border border-border/70 bg-[#101113] p-6 text-center">
-        <h1 className="text-lg font-semibold text-foreground">
-          Bridging is temporarily unavailable
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          EVM and Solana bridges are currently disabled.
-        </p>
-      </div>
+      <BridgeUnavailableCard
+        onNavigateToSwap={onNavigateToSwap}
+      />
     );
   }
 
-  return <EnabledBridgePageContent onNavigateToSwap={onNavigateToSwap} />;
+  return (
+    <EnabledBridgePageContent
+      onNavigateToSwap={onNavigateToSwap}
+    />
+  );
+}
+
+function BridgeUnavailableCard({
+  onNavigateToSwap,
+}: {
+  onNavigateToSwap?: () => void;
+}) {
+  const router = useRouter();
+  const navigateToSwap = () => {
+    if (onNavigateToSwap) {
+      onNavigateToSwap();
+      return;
+    }
+    router.push("/");
+  };
+  return (
+    <div className="rounded-2xl border border-border bg-[#191A1C] px-6 pb-6 pt-6 text-center">
+      <div className="mb-6 inline-flex items-center gap-1 rounded-full bg-[#121211] p-1">
+        <button
+          type="button"
+          onClick={navigateToSwap}
+          className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground"
+        >
+          Swap
+        </button>
+        <span className="rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-foreground">
+          Bridge
+        </span>
+      </div>
+      <h1 className="text-lg font-semibold text-foreground">
+        Bridging is temporarily unavailable
+      </h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        EVM and Solana bridges are currently disabled.
+      </p>
+    </div>
+  );
 }
 
 function EnabledBridgePageContent({
@@ -257,11 +296,26 @@ function EnabledBridgePageContent({
   const [toToken, setToToken] = useState<BridgeToken | null>(null);
   const [fromChainId, setFromChainId] = useState<string | null>(null);
   const [toChainId, setToChainId] = useState<string | null>(null);
+  const gasAccount = useGasAccount({
+    ownerAddress: user?.wallet?.address,
+    chainKey: fromChainId,
+  });
+  // the Gas Account only works with USDC
+  const isGasAccountToken = (fromToken?.symbol ?? "USDC") === "USDC";
+  const isGasAccountMode = gasAccount.enabled && isGasAccountToken;
+  // empty until the Gas Account address resolves, so the wallet balance never
+  // shows in its place
+  const sourceWalletAddress = isGasAccountMode
+    ? (gasAccount.address ?? "")
+    : user?.wallet?.address;
+  const refreshGasAccount = gasAccount.refresh;
+  const gasAccountReserveAmount = isGasAccountMode
+    ? Number(formatUnits(GAS_ACCOUNT_GAS_BUFFER, USDC_DECIMALS))
+    : 0;
   const { mode: networkMode, isReady: isNetworkModeReady } =
     useTowerNetworkMode();
   const walletBalanceRequestIdRef = useRef(0);
   const toChainBalanceRequestIdRef = useRef(0);
-  const sourceGasRequestIdRef = useRef(0);
   const [slippageTolerance, setSlippageTolerance] = useState(0.5);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isActivityOpen, setIsActivityOpen] = useState(false);
@@ -297,11 +351,6 @@ function EnabledBridgePageContent({
   const [walletBalanceKey, setWalletBalanceKey] = useState<string | null>(null);
   const [toChainBalance, setToChainBalance] = useState("0.00");
   const [sourceGasBalance, setSourceGasBalance] = useState("0.00");
-  // "0.00" alone can't tell "unknown" from "empty", so track whether the
-  // source gas balance was actually read before warning about it.
-  const [sourceGasStatus, setSourceGasStatus] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
   const [destinationGasBalance, setDestinationGasBalance] = useState("0.00");
   const [recentAddresses, setRecentAddresses] = useState<string[]>([]);
   const swapNavigationStartedRef = useRef(false);
@@ -553,7 +602,7 @@ function EnabledBridgePageContent({
 
     const sourceAddress = getBridgeAddressForChain(
       fromChainId,
-      user?.wallet?.address,
+      sourceWalletAddress,
     );
 
     if (!sourceAddress) {
@@ -637,7 +686,7 @@ function EnabledBridgePageContent({
     getBridgeAddressForChain,
     isNetworkModeReady,
     isSolanaConnected,
-    user?.wallet?.address,
+    sourceWalletAddress,
     fromChainId,
     fromToken,
   ]);
@@ -738,15 +787,10 @@ function EnabledBridgePageContent({
   );
 
   const fetchBridgeGasBalances = useCallback(async () => {
-    const requestId = ++sourceGasRequestIdRef.current;
-    const isCurrentSourceRequest = () =>
-      requestId === sourceGasRequestIdRef.current;
-
     try {
       if (fromChainId) {
         if (isSolanaBridgeChain(fromChainId) && !isSolanaConnected) {
           setSourceGasBalance("0.00");
-          setSourceGasStatus("idle");
         } else {
           const sourceAddress = getBridgeAddressForChain(
             fromChainId,
@@ -754,23 +798,17 @@ function EnabledBridgePageContent({
           );
 
           if (sourceAddress) {
-            setSourceGasStatus("loading");
             const balance = await fetchNativeGasBalance(
               fromChainId,
               sourceAddress,
             );
-            if (isCurrentSourceRequest()) {
-              setSourceGasBalance(balance);
-              setSourceGasStatus("ready");
-            }
+            setSourceGasBalance(balance);
           } else {
             setSourceGasBalance("0.00");
-            setSourceGasStatus("idle");
           }
         }
       } else {
         setSourceGasBalance("0.00");
-        setSourceGasStatus("idle");
       }
 
       if (toChainId) {
@@ -793,9 +831,6 @@ function EnabledBridgePageContent({
       }
     } catch (error) {
       console.error("Error fetching bridge gas balances:", error);
-      if (isCurrentSourceRequest()) {
-        setSourceGasStatus("error");
-      }
       setSourceGasBalance("0.00");
       setDestinationGasBalance("0.00");
     }
@@ -861,7 +896,9 @@ function EnabledBridgePageContent({
     const platformFee = Number.parseFloat(bridgeHook.estimatedPlatformFee);
     const maxTransferableAmount = Number.isFinite(availableBalance)
       ? Math.max(
-          availableBalance - (Number.isFinite(platformFee) ? platformFee : 0),
+          availableBalance -
+            (Number.isFinite(platformFee) ? platformFee : 0) -
+            gasAccountReserveAmount,
           0,
         )
       : 0;
@@ -876,7 +913,9 @@ function EnabledBridgePageContent({
     const platformFee = Number.parseFloat(bridgeHook.estimatedPlatformFee);
     const maxTransferableAmount = Number.isFinite(availableBalance)
       ? Math.max(
-          availableBalance - (Number.isFinite(platformFee) ? platformFee : 0),
+          availableBalance -
+            (Number.isFinite(platformFee) ? platformFee : 0) -
+            gasAccountReserveAmount,
           0,
         )
       : 0;
@@ -953,9 +992,13 @@ function EnabledBridgePageContent({
       return;
     }
 
+    if (isGasAccountMode && !gasAccount.address) {
+      return;
+    }
+
     const sourceAddress = getBridgeAddressForChain(
       fromChainId,
-      user?.wallet?.address,
+      sourceWalletAddress,
     );
     const destinationAddress = getDestinationBridgeAddress(
       toChainId,
@@ -966,7 +1009,9 @@ function EnabledBridgePageContent({
     const platformFee = Number.parseFloat(bridgeHook.estimatedPlatformFee);
     const requiredSourceBalance =
       Number.isFinite(requestedAmount) && requestedAmount > 0
-        ? requestedAmount + (Number.isFinite(platformFee) ? platformFee : 0)
+        ? requestedAmount +
+          (Number.isFinite(platformFee) ? platformFee : 0) +
+          gasAccountReserveAmount
         : 0;
     if (
       sourceAddress &&
@@ -997,7 +1042,11 @@ function EnabledBridgePageContent({
       amount: fromAmount,
       token: fromToken?.symbol || "USDC",
       toAddress: destinationAddress,
-      sourceAddress: sourceAddress || user?.wallet?.address,
+      // only used to resume a pending bridge, which uses the wallet's adapter
+      sourceAddress: isGasAccountMode
+        ? user?.wallet?.address
+        : sourceAddress || user?.wallet?.address,
+      ...(isGasAccountMode ? { gasMode: "usdc-paymaster" as const } : {}),
       onProgress: (progress) => {
         const progressStep =
           getBridgeStepFromProgress(progress.lastStep) ||
@@ -1106,6 +1155,7 @@ function EnabledBridgePageContent({
           setBridgeStepsModalOpen(false);
           fetchWalletBalance();
           fetchToChainBalance();
+          refreshGasAccount();
         }, BRIDGE_SUCCESS_MODAL_DURATION_MS);
       } else {
         setTimeout(() => {
@@ -1130,6 +1180,11 @@ function EnabledBridgePageContent({
     openSolanaConnectModal,
     solanaAddress,
     walletClient,
+    isGasAccountMode,
+    gasAccount.address,
+    sourceWalletAddress,
+    gasAccountReserveAmount,
+    refreshGasAccount,
   ]);
 
   useEffect(() => {
@@ -1153,6 +1208,7 @@ function EnabledBridgePageContent({
       setShowSuccessModal(true);
       void fetchWalletBalance();
       void fetchToChainBalance();
+      refreshGasAccount();
 
       if (bridgeCompletionResetTimeoutRef.current) {
         window.clearTimeout(bridgeCompletionResetTimeoutRef.current);
@@ -1168,7 +1224,7 @@ function EnabledBridgePageContent({
     }
 
     previousBridgeStatusRef.current = bridgeHook.status;
-  }, [bridgeHook, fetchToChainBalance, fetchWalletBalance]);
+  }, [bridgeHook, fetchToChainBalance, fetchWalletBalance, refreshGasAccount]);
 
   const fromDisplayToken = fromToken ?? BRIDGE_TOKENS[0];
   const toDisplayToken = toToken;
@@ -1176,7 +1232,7 @@ function EnabledBridgePageContent({
     ? isSolanaConnected
       ? getBridgeAddressForChain(fromChainId, user?.wallet?.address)
       : ""
-    : getBridgeAddressForChain(fromChainId, user?.wallet?.address);
+    : getBridgeAddressForChain(fromChainId, sourceWalletAddress);
   const destinationBridgeAddress = getDestinationBridgeAddress(
     toChainId,
     user?.wallet?.address,
@@ -1218,7 +1274,8 @@ function EnabledBridgePageContent({
   const requiredSourceBalance =
     Number.isFinite(requestedBridgeAmount) && requestedBridgeAmount > 0
       ? requestedBridgeAmount +
-        (Number.isFinite(platformFeeAmount) ? platformFeeAmount : 0)
+        (Number.isFinite(platformFeeAmount) ? platformFeeAmount : 0) +
+        gasAccountReserveAmount
       : 0;
   const isBridgeBalanceInsufficient =
     !bridgeHook.isLoading &&
@@ -1233,21 +1290,6 @@ function EnabledBridgePageContent({
   const toChain = toChainId
     ? (BRIDGE_CHAINS.find((c) => c.id === toChainId) ?? null)
     : null;
-  const sourceGasTokenSymbol = fromChainId
-    ? (SUPPORTED_CHAINS[fromChainId as keyof typeof SUPPORTED_CHAINS]
-        ?.nativeTokenSymbol ?? null)
-    : null;
-  // Advisory only: warns before submit when the source wallet holds no native
-  // gas. Never blocks the bridge, and stays silent while the balance is
-  // unknown. Arc and Solana are skipped (Arc pays gas in USDC).
-  const isSourceGasMissing =
-    Boolean(sourceBridgeAddress) &&
-    Boolean(sourceGasTokenSymbol) &&
-    !isSolanaBridgeChain(fromChainId) &&
-    !isNativeArcUsdcChain(fromChainId) &&
-    sourceGasStatus === "ready" &&
-    Number.parseFloat(fromAmount) > 0 &&
-    Number.parseFloat(sourceGasBalance) <= 0.000001;
   const requiresManualDestinationAddress =
     Boolean(toChainId) &&
     (isSolanaBridgeChain(toChainId) || isSolanaBridgeChain(fromChainId));
@@ -1278,6 +1320,7 @@ function EnabledBridgePageContent({
     isSourceBalanceUnavailable ||
     isBridgeAmountBelowCctpFee ||
     isBridgeBalanceInsufficient ||
+    (isGasAccountMode && !gasAccount.address) ||
     bridgeHook.isBridging ||
     bridgeHook.isLoading;
   const needsSourceEvmWallet = !isSolanaBridgeChain(fromChainId) && !user;
@@ -1378,7 +1421,9 @@ function EnabledBridgePageContent({
     }
 
     if (isBridgeBalanceInsufficient) {
-      return "Insufficient Balance";
+      return isGasAccountMode
+        ? "Insufficient Gas Account Balance"
+        : "Insufficient Balance";
     }
 
     return "Bridge";
@@ -1847,15 +1892,23 @@ function EnabledBridgePageContent({
               </motion.div>
             )}
 
-            {isSourceGasMissing && (
-              <p
-                role="status"
-                className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-400"
-              >
-                Your wallet has no {sourceGasTokenSymbol} on{" "}
-                {fromChain?.name ?? "the source chain"}. You need{" "}
-                {sourceGasTokenSymbol} to pay network gas for this bridge.
-              </p>
+            {gasAccount.supported && isGasAccountToken && fromChainId && (
+              <GasAccountPanel
+                chainKey={fromChainId}
+                chainName={fromChain?.name ?? "the source chain"}
+                walletConnected={gasAccount.available}
+                enabled={gasAccount.enabled}
+                onToggle={gasAccount.setEnabled}
+                address={gasAccount.address}
+                balance={gasAccount.balance}
+                balanceStatus={gasAccount.balanceStatus}
+                walletClient={walletClient}
+                disabled={bridgeHook.isBridging}
+                onRefresh={() => {
+                  gasAccount.refresh();
+                  fetchWalletBalance();
+                }}
+              />
             )}
 
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>

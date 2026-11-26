@@ -1,5 +1,5 @@
 export const ARC_TESTNET_EXPLORER_URL = "https://testnet.arcscan.app";
-export const ARC_MAINNET_EXPLORER_URL = "https://explorer.arc.io";
+export const ARC_MAINNET_EXPLORER_URL = "https://arc.etherscan.io";
 
 export const getArcExplorerUrl = (mode: "testnet" | "mainnet" = "mainnet") =>
   mode === "mainnet" ? ARC_MAINNET_EXPLORER_URL : ARC_TESTNET_EXPLORER_URL;
@@ -12,7 +12,7 @@ export const getArcExplorerTxUrl = (
 // Arc Testnet Configuration and utilities
 export const ARC_TESTNET_CONFIG = {
   chainId: 5042002,
-  rpcUrl: "https://rpc.testnet.arc.network",
+  rpcUrl: "https://rpc.testnet.arc.io",
   currency: "USDC",
   decimals: 18,
   explorerUrl: ARC_TESTNET_EXPLORER_URL,
@@ -36,10 +36,10 @@ export const ARC_ADD_NETWORK_PARAMS = [
       decimals: 18,
     },
     rpcUrls: [
-      "https://rpc.drpc.testnet.arc.network",
-      "https://rpc.quicknode.testnet.arc.network",
-      "https://rpc.blockdaemon.testnet.arc.network",
-      "https://rpc.testnet.arc.network",
+      "https://rpc.drpc.testnet.arc.io",
+      "https://rpc.quicknode.testnet.arc.io",
+      "https://rpc.blockdaemon.testnet.arc.io",
+      "https://rpc.testnet.arc.io",
     ],
     blockExplorerUrls: [ARC_TESTNET_EXPLORER_URL],
   },
@@ -170,6 +170,8 @@ export const TOKEN_DECIMALS: Record<string, number> = {
   CNGN: 6,
   cNGN: 6,
   QCAD: 6,
+  MXNB: 6,
+  AUDF: 6,
   SWPRC: 6,
   SYN: 18,
   UNI: 18,
