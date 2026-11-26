@@ -96,43 +96,43 @@ export default function PromotionalSidebar() {
     //     window.open("https://docs.tower.exchange/mcp", "_blank", "noopener,noreferrer");
     //   }
     // },
-    {
-      id: "mxnb-trade",
-      heroImage: "/assets/TradeMXNB.svg",
-      imageWidthClass: "w-[125px]",
-      title: "Trade $MXNB on Tower",
-      description: "MXNB, Bitso’s Mexican Peso stablecoin backed 1:1 by real MXN, is now available for trading on Tower.",
-      ctaText: "Trade MXNB",
-      action: () => {
-        router.push("/?select=MXNB");
-        setTimeout(() => {
-          const event = new CustomEvent("select-sell-token", { detail: { symbol: "MXNB" } });
-          window.dispatchEvent(event);
-        }, 50);
-      }
-    },
-    {
-      id: "conquest-trade",
-      heroImage: "/assets/conquests.svg",
-      imageWidthClass: "w-[125px]",
-      title: "Introducing Conquests",
-      description: "Earn Republic Valor Points for participating in the campaign and completing eligible tasks.",
-      ctaText: "Earn Points",
-      action: () => {
-        window.open("https://republic.legion.cc/conquest/1467135771780710474-tower-exchange-pioneers", "_blank", "noopener,noreferrer");
-      }
-    },
-    {
-      id: "arctober-badges",
-      heroImage: "/assets/arctober.svg",
-      imageWidthClass: "w-[125px]",
-      title: "Introducing Arctober Badges",
-      description: "To celebrate the Arc mainnet era we are introducing two new badges. The requirements and perks has been revealed.",
-      ctaText: "Claim your Badges",
-      action: () => {
-        router.push("/profile?tab=badges");
-      }
-    }
+    // {
+    //   id: "mxnb-trade",
+    //   heroImage: "/assets/TradeMXNB.svg",
+    //   imageWidthClass: "w-[125px]",
+    //   title: "Trade $MXNB on Tower",
+    //   description: "MXNB, Bitso’s Mexican Peso stablecoin backed 1:1 by real MXN, is now available for trading on Tower.",
+    //   ctaText: "Trade MXNB",
+    //   action: () => {
+    //     router.push("/?select=MXNB");
+    //     setTimeout(() => {
+    //       const event = new CustomEvent("select-sell-token", { detail: { symbol: "MXNB" } });
+    //       window.dispatchEvent(event);
+    //     }, 50);
+    //   }
+    // },
+    // {
+    //   id: "conquest-trade",
+    //   heroImage: "/assets/conquests.svg",
+    //   imageWidthClass: "w-[125px]",
+    //   title: "Introducing Conquests",
+    //   description: "Earn Republic Valor Points for participating in the campaign and completing eligible tasks.",
+    //   ctaText: "Earn Points",
+    //   action: () => {
+    //     window.open("https://republic.legion.cc/conquest/1467135771780710474-tower-exchange-pioneers", "_blank", "noopener,noreferrer");
+    //   }
+    // },
+    // {
+    //   id: "arctober-badges",
+    //   heroImage: "/assets/arctober.svg",
+    //   imageWidthClass: "w-[125px]",
+    //   title: "Introducing Arctober Badges",
+    //   description: "To celebrate the Arc mainnet era we are introducing two new badges. The requirements and perks has been revealed.",
+    //   ctaText: "Claim your Badges",
+    //   action: () => {
+    //     router.push("/profile?tab=badges");
+    //   }
+    // }
     // {
     //   id: "cirbtc-dca",
     //   heroImage: "/assets/DCAwithcirBTC.svg",
@@ -144,6 +144,23 @@ export default function PromotionalSidebar() {
     //     router.push("/recurring-orders?tab=create-buy&payToken=cirBTC");
     //   }
     // }
+  {
+      id: "conquest-trade",
+      heroImage: "/assets/promotional-AUDF.svg",
+      imageWidthClass: "w-[125px]",
+      title: "Trade $AUDF on Tower",
+      description: "AUDF, Forte’s Australian Dollar stablecoin backed 1:1 by real AUD, is now available for trading on Tower. ",
+      ctaText: "Try it Now",
+      action: () => {
+        const dispatch = () => {
+          const event = new CustomEvent("select-sell-token", { detail: { symbol: "AUDF" } });
+          window.dispatchEvent(event);
+        };
+        dispatch();
+        router.push("/?select=AUDF");
+        setTimeout(dispatch, 50);
+      }
+    },
   ];
 
   const visibleSlides = slides.filter((slide) => !dismissedSlides.includes(slide.id));
