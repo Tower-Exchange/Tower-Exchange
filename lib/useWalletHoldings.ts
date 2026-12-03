@@ -19,9 +19,10 @@ const SUPPORTED_PROFILE_TOKENS = [
   { symbol: "EURC", address: AERO_MAINNET_TOKENS.EURC },
   { symbol: "cirBTC", address: AERO_MAINNET_TOKENS.cirBTC },
   // USDC is already represented by Arc's native balance above and EURC is
-  // already included through the DEX registry. MXNB is the currently enabled
-  // StableFX-only asset, so include its direct Arc contract balance here.
+  // already included through the DEX registry. MXNB and AUDF are StableFX-only
+  // assets, so include their direct Arc contract balances here.
   { symbol: "MXNB", address: STABLEFX_ARC_MAINNET_TOKENS.MXNB.address },
+  { symbol: "AUDF", address: STABLEFX_ARC_MAINNET_TOKENS.AUDF.address },
 ] as const;
 
 export const useWalletHoldings = (walletAddress: string | null) => {

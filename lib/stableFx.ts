@@ -1,8 +1,8 @@
 /**
  * StableFX is Circle's permissioned RFQ FX product on Arc. Tower initially
  * knows about the complete configured currency set. This is deliberately
- * distinct from what Tower exposes to customers: GBPA and AUDF remain ready
- * for a later launch, but must not be selectable or executable until then.
+ * distinct from what Tower exposes to customers: GBPA remains ready for a
+ * later launch, but must not be selectable or executable until then.
  * Do not add a token here merely because it is present in Tower's bridge or
  * swap registries: Circle must enable the currency and requested corridor for
  * Tower's account.
@@ -14,14 +14,15 @@ export type StableFxAmountSide = "from" | "to";
 
 /**
  * Currencies currently visible in the customer Swap selector. USDC and EURC
- * remain available for the existing EURC corridor; MXNB is the only newly
- * launched FX currency. Keep GBPA and AUDF out of this list until their
- * customer launch is approved.
+ * remain available for the existing EURC corridor; MXNB and AUDF are enabled
+ * for their USDC corridors. Keep GBPA out of this list until its customer
+ * launch is approved.
  */
 export const STABLEFX_CUSTOMER_VISIBLE_CURRENCIES = [
   "USDC",
   "EURC",
   "MXNB",
+  "AUDF",
 ] as const satisfies readonly StableFxCurrency[];
 
 export type StableFxCustomerVisibleCurrency =
@@ -95,19 +96,19 @@ export const isStableFxAmount = (value: unknown): value is string => {
 };
 
 /**
- * StableFX routes Tower currently permits. MXNB is deliberately restricted to
- * USDC. GBPA and AUDF are configured currencies but have no enabled routes,
- * so a crafted API request cannot create a customer trade before launch.
+ * StableFX routes Tower currently permits. MXNB and AUDF are restricted to
+ * USDC. GBPA is configured but has no enabled routes, so a crafted API
+ * request cannot create a customer trade before launch.
  * Circle's live RFQ response remains the authority for liquidity.
  */
 export const STABLEFX_ALLOWED_DESTINATIONS: Readonly<
   Record<StableFxCurrency, readonly StableFxCurrency[]>
 > = {
-  USDC: ["EURC", "MXNB"],
+  USDC: ["EURC", "MXNB", "AUDF"],
   EURC: ["USDC"],
   GBPA: [],
   MXNB: ["USDC"],
-  AUDF: [],
+  AUDF: ["USDC"],
 };
 
 export const isStableFxPair = (

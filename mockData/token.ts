@@ -24,8 +24,8 @@ export interface Token {
 
 /**
  * Register all configured StableFX assets in one place. The customer-facing
- * currency gate keeps GBPA and AUDF off the marquee until launch; MXNB is the
- * only new StableFX ticker currently shown.
+ * currency gate keeps GBPA off the marquee until launch; MXNB and AUDF are
+ * the StableFX tickers currently shown.
  */
 const STABLEFX_MARQUEE_TOKENS: Token[] = [
   {

@@ -143,8 +143,8 @@ const ALL_STABLEFX_SELECTOR_TOKENS: readonly SwapToken[] = [
 
 /**
  * Keep every configured StableFX token above, but publish only currencies
- * approved for the customer experience. This prevents GBPA/AUDF appearing in
- * the selector before their individual launch while retaining their metadata.
+ * approved for the customer experience. This prevents GBPA appearing in the
+ * selector before its launch while retaining its metadata.
  */
 export const STABLEFX_SELECTOR_TOKENS: readonly SwapToken[] =
   ALL_STABLEFX_SELECTOR_TOKENS.filter((token) =>
