@@ -8,6 +8,7 @@ import { HeaderWalletAvatar } from "@/components/wallet/TowerWalletAvatar";
 import ArcNetworkSwitcher from "@/components/ArcNetworkSwitcher";
 // import ThemeToggle from "@/components/ThemeToggle";
 import ThemeAwareImage from "@/components/ThemeAwareImage";
+import { isBorrowEnabled, isEarnEnabled } from "@/lib/lending/config";
 
 interface WalletConnectButtonProps {
   compact?: boolean;
@@ -131,6 +132,8 @@ const Header = () => {
   const navItems: NavItem[] = [
     { name: "Trade", path: null, dropdown: true }, // Trade is now a dropdown
     // { name: "Pool", path: "/pool" },
+    ...(isEarnEnabled() ? [{ name: "Earn", path: "/earn" }] : []),
+    ...(isBorrowEnabled() ? [{ name: "Borrow", path: "/borrow" }] : []),
     { name: "Tower AI", path: "/ai-agent" },
     { name: "Profile", path: "/profile" },
     { name: "Developers", path: "/developers" },

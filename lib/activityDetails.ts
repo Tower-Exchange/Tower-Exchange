@@ -4,6 +4,7 @@ import {
   ARC_MAINNET_EXPLORER_URL,
   ARC_TESTNET_EXPLORER_URL,
 } from "@/lib/arcNetwork";
+import { LENDING_ACTIVITY_PATTERN } from "@/lib/lending/types";
 import { getTokenIcon } from "@/lib/tokenIcons";
 import { getChainLogoByName } from "@/lib/chains";
 import { SUPPORTED_CHAINS } from "@/lib/bridgeService";
@@ -64,6 +65,12 @@ export const EXPLORER_URL_BY_NETWORK_NAME: Record<string, string> = {
 };
 
 export const getActivityExplorerUrl = (row: ActivityRow) => {
+  // Earn and Borrow activities are single transactions on Arc.
+  if (row.transaction_hash && LENDING_ACTIVITY_PATTERN.test(row.type)) {
+    const explorerBaseUrl = EXPLORER_URL_BY_NETWORK_NAME[row.source_network_name];
+    return explorerBaseUrl ? `${explorerBaseUrl}${row.transaction_hash}` : null;
+  }
+
   if (!row.transaction_hash || !/swap|bridge/i.test(row.type)) {
     return null;
   }

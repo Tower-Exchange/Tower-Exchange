@@ -9,6 +9,7 @@ import ThemeScript from "@/components/ThemeScript";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { CustomRainbowKitProvider } from "@/components/providers/RainbowKitProvider";
 import { SolanaWalletProvider } from "@/components/providers/SolanaWalletProvider";
+import LoanHealthBannerGate from "@/components/lending/LoanHealthBannerGate";
 const INVITE_GATE_ENABLED = process.env.NEXT_PUBLIC_INVITE_GATE_ENABLED === "true";
 
 const sora = Sora({
@@ -56,7 +57,10 @@ export default function RootLayout({
   const appShell = (
     <div className="flex flex-col min-h-screen relative">
       <Header />
-      <div className="flex-1 pt-20 min-h-0">{children}</div>
+      <div className="flex-1 pt-20 min-h-0">
+        <LoanHealthBannerGate />
+        {children}
+      </div>
       <Footer />
     </div>
   );
