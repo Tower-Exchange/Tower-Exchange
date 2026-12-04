@@ -1,5 +1,6 @@
 import { connectorsForWallets } from "@rainbow-me/rainbowkit";
 import {
+  binanceWallet,
   bitgetWallet,
   coinbaseWallet,
   gateWallet,
@@ -198,7 +199,14 @@ const connectors = walletConnectProjectId
         },
         {
           groupName: "Recommended",
-          wallets: [bitgetWallet, blofinWallet, rabbyWallet, metaMaskWallet, coinbaseWallet],
+          wallets: [
+            binanceWallet,
+            bitgetWallet,
+            blofinWallet,
+            rabbyWallet,
+            metaMaskWallet,
+            coinbaseWallet,
+          ],
         },
         {
           groupName: "Other wallets",
