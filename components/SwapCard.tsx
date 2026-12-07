@@ -3767,7 +3767,7 @@ const SwapCard = ({
           )}
 
           {/* Sell Section */}
-          <div className="rounded-xl bg-[#151617] p-4 mb-2">
+          <div className="rounded-t-xl rounded-b-none bg-[#171719] p-4">
             <div className="flex items-center justify-between mb-2 ">
               <span className="text-sm text-muted-foreground">Sell</span>
               <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
@@ -3808,8 +3808,8 @@ const SwapCard = ({
             </div>
           </div>
 
-          {/* Swap Arrow Button */}
-          <div className="flex justify-center -my-6 relative z-10">
+          {/* Swap Arrow Button — sits exactly on the seam between the touching Sell/Receive boxes */}
+          <div className="flex justify-center -my-5 relative z-10">
             <motion.button
               onClick={handleSwapTokens}
               className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center hover:bg-accent transition-colors"
@@ -3822,7 +3822,7 @@ const SwapCard = ({
           </div>
 
           {/* Receive Section */}
-          <div className="rounded-xl bg-[#151617] p-4 mt-2 mb-6">
+          <div className="rounded-b-xl rounded-t-none bg-[#121213] p-4 mb-6">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm text-muted-foreground">Receive</span>
               {receiveToken && (

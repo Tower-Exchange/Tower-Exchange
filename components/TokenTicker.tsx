@@ -37,7 +37,7 @@ const isTrackedTicker = (symbol: string): symbol is StableTokenSymbol =>
 const TokenCard = ({ token, onMouseEnter, onMouseLeave }: TokenCardProps) => {
   return (
     <motion.div
-      className="flex items-center gap-2 px-3 py-1.5 mx-1.5 rounded-full bg-secondary/50 border border-border whitespace-nowrap text-sm transition-colors hover:scale-105 hover:bg-primary/10"
+      className="flex items-center gap-2 px-3 py-1.5 mx-1.5 rounded-full bg-secondary/50 border border-foreground/15 whitespace-nowrap text-sm transition-colors hover:scale-105 hover:bg-primary/10"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       whileHover={{ scale: 1.05 }}

@@ -306,7 +306,7 @@ const Header = () => {
             whileTap={{ scale: 0.9 }}
             onClick={() => setSettingsOpen(true)}
           >
-            <Settings className="w-5 h-5 text-muted-foreground" />
+            <Settings className="w-5 h-5 text-foreground" />
           </motion.button>
 
           {/* Connect Wallet Button - Desktop */}

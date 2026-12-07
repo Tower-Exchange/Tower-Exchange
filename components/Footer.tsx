@@ -53,7 +53,7 @@ const Footer = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, delay: 0.4 }}
-        className="relative flex items-center justify-between px-6 py-6 border-t border-border mt-auto bg-background"
+        className="relative flex items-center justify-between px-6 py-6 mt-auto bg-background"
       >
         <div className="flex items-center gap-2">
           <p className="text-sm text-muted-foreground">

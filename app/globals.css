@@ -4,39 +4,52 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
 
+/*
+ * Dark theme page background (matches the Figma landing page):
+ * a neutral near-black base with a soft slate glow made of a circle sitting
+ * behind the swap card plus a wide ellipse underneath it. The glow is
+ * contained around the card instead of washing blue across the whole bottom
+ * of the page.
+ */
 body {
   font-family: var(--font-sora), -apple-system, BlinkMacSystemFont, "Segoe UI",
     "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
     "Helvetica Neue", sans-serif;
   background: radial-gradient(
-      ellipse 250% 90% at 50% 120%,
-      rgba(59, 130, 246, 0.15),
-      transparent 70%
+      circle 533px at 50% 50%,
+      rgba(39, 114, 140, 0.12),
+      transparent
     ),
-    #0a0b0d;
+    radial-gradient(
+      ellipse 71% 62% at 50% 104%,
+      rgba(64, 85, 109, 0.41),
+      transparent
+    ),
+    #09090b;
   background-attachment: fixed;
 }
 
 @theme {
-  --color-background: #0a0b0d;
+  --color-background: #09090b;
   --color-foreground: hsl(210 40% 98%);
 
-  --color-card: hsl(220 20% 10%);
+  /* Dark surfaces are neutral grays (no blue cast), matching the Figma design */
+  --color-card: #141417;
   --color-card-foreground: hsl(210 40% 98%);
 
-  --color-popover: hsl(220 20% 10%);
+  --color-popover: #141417;
   --color-popover-foreground: hsl(210 40% 98%);
 
   --color-primary: #7bb8ff;
   --color-primary-foreground: hsl(210 40% 98%);
 
-  --color-secondary: hsl(220 20% 14%);
+  --color-secondary: #1e1f22;
   --color-secondary-foreground: hsl(210 40% 98%);
 
-  --color-muted: hsl(220 15% 20%);
-  --color-muted-foreground: hsl(215 20% 55%);
+  --color-muted: #2a2b2f;
+  --color-muted-foreground: #8d9097;
 
-  --color-accent: hsl(220 20% 16%);
+  --color-accent: #232427;
   --color-accent-foreground: hsl(210 40% 98%);
 
   --color-destructive: hsl(0 84% 60%);
@@ -45,7 +58,7 @@ body {
   --color-success: hsl(142 76% 45%);
   --color-success-foreground: hsl(210 40% 98%);
 
-  --color-border: hsl(220 15% 18%);
+  --color-border: #27282c;
   --color-input: #121213;
   --color-ring: #7bb8ff;
 
@@ -54,13 +67,13 @@ body {
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
 
-  --color-sidebar: hsl(220 20% 8%);
+  --color-sidebar: #101012;
   --color-sidebar-foreground: hsl(210 40% 98%);
   --color-sidebar-primary: #7bb8ff;
   --color-sidebar-primary-foreground: hsl(210 40% 98%);
-  --color-sidebar-accent: hsl(220 20% 14%);
+  --color-sidebar-accent: #1e1f22;
   --color-sidebar-accent-foreground: hsl(210 40% 98%);
-  --color-sidebar-border: hsl(220 15% 18%);
+  --color-sidebar-border: #27282c;
   --color-sidebar-ring: #7bb8ff;
 
   --color-chart-1: #7bb8ff;
@@ -132,6 +145,21 @@ html.light body {
     ),
     linear-gradient(180deg, #f8fafc 0%, #f4f7fb 100%);
   background-attachment: fixed;
+}
+
+/* Highlight ring on the selected/best route: white at low opacity in dark mode
+   (matches the design), the original blue ring in light mode. */
+.tower-route-ring {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+html.light .tower-route-ring {
+  box-shadow:
+    inset 0 0 0 1px rgba(123, 184, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 
 /* Field labels: dark keeps gray-200, light is full-opacity near-black */
