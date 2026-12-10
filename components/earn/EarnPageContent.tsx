@@ -130,9 +130,8 @@ export default function EarnPageContent() {
       {wallet.mode === "mainnet" ? (
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-light text-muted-foreground">
           <VaultGuardBadge guarded />
-          vaults are monitored by Circle. Vaults marked
-          <VaultGuardBadge guarded={false} />
-          are listed too but are not monitored, so they carry more risk.
+          vaults are monitored by Circle. Vaults without this badge are not
+          monitored, so they carry more risk.
         </p>
       ) : null}
 
