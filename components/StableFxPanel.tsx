@@ -15,6 +15,7 @@ import Image, { type StaticImageData } from "next/image";
 
 import TokenModal from "@/components/TokenModal";
 import { Button } from "@/components/ui/button";
+import { CollapsibleDetails } from "@/components/ui/collapsible-details";
 import { getArcExplorerTxUrl } from "@/lib/arcNetwork";
 import { ensureWalletOnArcNetwork } from "@/lib/arcWalletNetwork";
 import { getBrowserWalletProvider, type BrowserWalletProvider } from "@/lib/browser-wallet";
@@ -1095,43 +1096,46 @@ export default function StableFxPanel({
         className={isEmbeddedVisible ? "mt-4 space-y-3" : "hidden"}
         aria-hidden={!isEmbeddedVisible}
       >
-        <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-          <div className="flex items-center gap-2 text-foreground">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            <span className="font-medium">Circle StableFX · instant settlement (~30 min) on Arc</span>
-          </div>
-          <p className="mt-1">
-            This pair settles through Circle StableFX. Tower receives your exact deposit,
-            completes the trade, then pays the purchased currency back to this wallet.
-          </p>
-        </div>
-
-        {quote && !order && (
-          <div className="rounded-xl border border-border bg-[#121211] px-3 py-2.5 text-xs text-muted-foreground">
-            <div className="flex justify-between gap-4">
-              <span>Exchange rate</span>
-              <span className="text-right text-foreground">{formatQuoteConversion(quote)}</span>
-            </div>
-            <div className="mt-1 flex justify-between gap-4">
-              <span>Tower fee</span>
-              <span className="text-foreground">{formatTowerFee(quote)}</span>
-            </div>
-            <div className="mt-1 flex justify-between gap-4">
-              <span>Circle fee</span>
-              <span className="text-foreground">{formatFee(quote.fee)}</span>
-            </div>
-            <div className="mt-1 flex justify-between gap-4">
-              <span>Amount exchanged</span>
-              <span className="text-foreground">
-                {quote.from.amount ?? "—"} {quote.from.currency}
+        <CollapsibleDetails
+          header={
+            <div className="flex items-center gap-2 py-1 text-foreground">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+              <span className="font-medium">
+                Circle StableFX · instant settlement (~30 min) on Arc
               </span>
             </div>
-            <div className="mt-1 flex justify-between gap-4">
-              <span>Quote status</span>
-              <span className="text-foreground">{getExpiryLabel(quote.expiresAt)}</span>
-            </div>
-          </div>
-        )}
+          }
+          summary={
+            quote && !order
+              ? [
+                  {
+                    id: "rate",
+                    label: "Exchange rate",
+                    value: formatQuoteConversion(quote),
+                  },
+                ]
+              : []
+          }
+          details={
+            quote && !order
+              ? [
+                  { id: "tower-fee", label: "Tower fee", value: formatTowerFee(quote) },
+                  { id: "circle-fee", label: "Circle fee", value: formatFee(quote.fee) },
+                  {
+                    id: "amount",
+                    label: "Amount exchanged",
+                    value: `${quote.from.amount ?? "—"} ${quote.from.currency}`,
+                  },
+                  {
+                    id: "status",
+                    label: "Quote status",
+                    value: getExpiryLabel(quote.expiresAt),
+                  },
+                ]
+              : []
+          }
+          detailsFooter="This pair settles through Circle StableFX. Tower receives your exact deposit, completes the trade, then pays the purchased currency back to this wallet."
+        />
 
         {order && !isReviewOrder(order) && (
           <div

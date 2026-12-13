@@ -63,6 +63,7 @@ import usdcLogo from "@/public/assets/usdc.svg";
 import eurcLogo from "@/public/assets/eurc.svg";
 import { formatUsdAmount } from "@/lib/formatUsdAmount";
 import TokenInput from "@/components/reusable/TokenInput";
+import { CollapsibleDetails } from "@/components/ui/collapsible-details";
 
 type BridgeToken = {
   symbol: string;
@@ -1270,6 +1271,21 @@ function EnabledBridgePageContent({
     hasValidBridgeAmount &&
     Number.isFinite(circleFeeAmount) &&
     circleFeeAmount >= requestedBridgeAmount;
+  const minimumBridgeAmountValue = Number.parseFloat(
+    bridgeHook.minimumBridgeAmount,
+  );
+  // Surface the minimum outside the collapsed details when the amount is too
+  // small, so the user can see why the bridge button is blocked.
+  const isBridgeAmountBelowMinimum =
+    isBridgeAmountBelowCctpFee ||
+    (hasValidBridgeAmount &&
+      Number.isFinite(minimumBridgeAmountValue) &&
+      requestedBridgeAmount < minimumBridgeAmountValue);
+  const minimumBridgeAmountRow = {
+    id: "minimum",
+    label: "Minimum bridge amount",
+    value: `${bridgeHook.minimumBridgeAmount} ${fromDisplayToken.symbol}`,
+  };
   const platformFeeAmount = Number.parseFloat(bridgeHook.estimatedPlatformFee);
   const requiredSourceBalance =
     Number.isFinite(requestedBridgeAmount) && requestedBridgeAmount > 0
@@ -1852,43 +1868,45 @@ function EnabledBridgePageContent({
               </span>
             </button>
 
-            {/* Fee + estimated time info */}
+            {/* Fee + estimated time info — key rows visible, breakdown collapsible */}
             {fromChainId && toChainId && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="mb-4 space-y-1 text-xs text-muted-foreground"
+                className="mb-4"
               >
-                <div className="flex items-center justify-between rounded-lg bg-[#151617] px-3 py-2">
-                  <span>Circle fast + forwarder fee (estimate)</span>
-                  <span className="font-medium text-foreground">
-                    {bridgeHook.estimatedCircleFee} {fromDisplayToken.symbol}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg bg-[#151617] px-3 py-2">
-                  <span>Tower platform fee</span>
-                  <span className="font-medium text-foreground">
-                    {bridgeHook.estimatedPlatformFee} {fromDisplayToken.symbol}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg bg-[#151617] px-3 py-2">
-                  <span>Estimated fees</span>
-                  <span className="font-medium text-foreground">
-                    {bridgeHook.estimatedFee} {fromDisplayToken.symbol}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg bg-[#151617] px-3 py-2">
-                  <span>Minimum bridge amount</span>
-                  <span className="font-medium text-foreground">
-                    {bridgeHook.minimumBridgeAmount} {fromDisplayToken.symbol}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg bg-[#151617] px-3 py-2">
-                  <span>Estimated Time</span>
-                  <span className="font-medium text-foreground">
-                    {bridgeHook.estimatedTime}
-                  </span>
-                </div>
+                <CollapsibleDetails
+                  summary={[
+                    {
+                      id: "total-fee",
+                      label: "Estimated fees",
+                      value: `${bridgeHook.estimatedFee} ${fromDisplayToken.symbol}`,
+                    },
+                    {
+                      id: "time",
+                      label: "Estimated time",
+                      value: bridgeHook.estimatedTime,
+                    },
+                    ...(isBridgeAmountBelowMinimum
+                      ? [minimumBridgeAmountRow]
+                      : []),
+                  ]}
+                  details={[
+                    {
+                      id: "circle-fee",
+                      label: "Circle fast + forwarder fee (estimate)",
+                      value: `${bridgeHook.estimatedCircleFee} ${fromDisplayToken.symbol}`,
+                    },
+                    {
+                      id: "platform-fee",
+                      label: "Tower platform fee",
+                      value: `${bridgeHook.estimatedPlatformFee} ${fromDisplayToken.symbol}`,
+                    },
+                    ...(isBridgeAmountBelowMinimum
+                      ? []
+                      : [minimumBridgeAmountRow]),
+                  ]}
+                />
               </motion.div>
             )}
 
