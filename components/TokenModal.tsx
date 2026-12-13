@@ -141,14 +141,12 @@ const TokenModal = <Token extends TokenModalToken = SwapToken>({
                       }}
                       className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-lg transition-colors group ${
                         isSelected
-                          ? "bg-primary/20 hover:bg-primary/30"
-                          : "hover:bg-secondary/30"
+                          ? "bg-white/[0.06] ring-1 ring-inset ring-white/10"
+                          : "hover:bg-white/[0.04]"
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center overflow-hidden ${
-                          isSelected ? "bg-primary/40" : "bg-primary/20"
-                        }`}>
+                        <div className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden bg-primary/20">
                           <Image
                             src={token.icon}
                             alt={`${token.symbol} logo`}
