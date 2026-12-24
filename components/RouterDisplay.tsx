@@ -514,11 +514,7 @@ export default function RouterDisplay({
               {isSelected && (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 z-20 rounded-sm"
-                  style={{
-                    boxShadow:
-                      "inset 0 0 0 1px rgba(123,184,255,0.45), inset 0 1px 0 rgba(255,255,255,.09), inset 0 -1px 0 rgba(0,0,0,.35)",
-                  }}
+                  className="tower-route-ring pointer-events-none absolute inset-0 z-20 rounded-sm"
                 />
               )}
               <span className="relative z-10 flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">

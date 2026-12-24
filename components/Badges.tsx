@@ -273,7 +273,7 @@ const BadgeDetailsModal = ({
             className="fixed inset-0 z-[91] flex items-center justify-center px-4 py-3 sm:py-6"
           >
             <div
-              className={`relative max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto border border-border bg-[#14181f] shadow-2xl ${
+              className={`relative max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto border border-border bg-card shadow-2xl ${
                 isPioneerBadge
                   ? "max-w-[460px] rounded-[24px] px-5 pb-5 pt-8 sm:px-7"
                   : "max-w-[540px] rounded-[28px] px-7 pb-9 pt-12 sm:px-10"
@@ -323,7 +323,7 @@ const BadgeDetailsModal = ({
 
                 {hasRequirements ? (
                   <div
-                    className={`inline-flex items-center rounded-full border border-white/5 bg-[#14181f] p-1 ${
+                    className={`inline-flex items-center rounded-full border border-border bg-[#121211] p-1 ${
                       isPioneerBadge ? "mt-4" : "mt-6"
                     }`}
                   >
@@ -332,7 +332,7 @@ const BadgeDetailsModal = ({
                       onClick={() => setActiveTab("requirements")}
                       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                         activeTab === "requirements"
-                          ? "bg-[#1d212b] text-foreground shadow-sm"
+                          ? "bg-accent text-foreground shadow-sm"
                           : "text-[#464D5A] "
                       }`}
                     >
@@ -343,7 +343,7 @@ const BadgeDetailsModal = ({
                       onClick={() => setActiveTab("perks")}
                       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                         activeTab === "perks"
-                          ? "bg-[#1d212b] text-foreground shadow-sm"
+                          ? "bg-accent text-foreground shadow-sm"
                           : "text-[#464D5A] "
                       }`}
                     >
@@ -439,7 +439,7 @@ const BadgeDetailsModal = ({
                       {badge.isClaimed
                         ? "Claimed"
                         : !isBadgeClaimingEnabled()
-                          ? "Claiming Paused"
+                          ? "Claiming Ended"
                           : isClaiming
                             ? "Claiming Badge..."
                             : isCheckingEligibility
@@ -494,7 +494,7 @@ const PioneerConquestDisclaimerModal = ({
           transition={{ duration: 0.22, ease: "easeOut" }}
           className="fixed inset-0 z-[101] flex items-center justify-center px-4 py-6"
         >
-          <div className="relative w-full max-w-[430px] rounded-[24px] border border-border bg-[#14181f] px-6 py-7 text-center shadow-2xl sm:px-8">
+          <div className="relative w-full max-w-[430px] rounded-[24px] border border-border bg-card px-6 py-7 text-center shadow-2xl sm:px-8">
             <button
               type="button"
               onClick={onClose}
@@ -978,7 +978,7 @@ const Badges = ({
   const claimButtonLabel = squireBadgeStatus?.isClaimed
     ? "Claimed"
     : !isClaimingEnabled
-      ? "Claiming Paused"
+      ? "Claiming Ended"
       : isCheckingSquireBadge
         ? "Checking..."
         : "Claim Badge";

@@ -50,9 +50,9 @@
 [role="alertdialog"],
 .rainbowkit-modal,
 div[style*="position: fixed"] [style*="background"] {
-  background-color: hsl(220 20% 10%) !important;
+  background-color: #141417 !important;
   color: hsl(210 40% 98%) !important;
-  border: 1px solid hsl(220 15% 18%) !important;
+  border: 1px solid #27282c !important;
   border-radius: 1rem !important;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5) !important;
   font-family: var(--font-sora), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
@@ -62,7 +62,7 @@ div[style*="position: fixed"] [style*="background"] {
 [role="alertdialog"] ~ div,
 div[style*="backdrop-filter"],
 div[style*="background: rgba(0, 0, 0"] {
-  background-color: rgba(0, 0, 0, 0.7) !important;
+  background-color: rgba(0, 0, 0, 0.6) !important;
 }
 
 /* Modal Buttons */
@@ -93,28 +93,28 @@ div[style*="background: rgba(0, 0, 0"] {
 [role="alertdialog"] button[type="button"]:disabled,
 [role="alertdialog"] button:last-of-type,
 .rainbowkit-modal button:last-of-type {
-  background-color: hsl(220 20% 14%) !important;
+  background-color: #1e1f22 !important;
   color: hsl(210 40% 98%) !important;
-  border: 1px solid hsl(220 15% 18%) !important;
+  border: 1px solid #27282c !important;
 }
 
 [role="alertdialog"] button[type="button"]:disabled:hover,
 [role="alertdialog"] button:last-of-type:hover,
 .rainbowkit-modal button:last-of-type:hover {
-  background-color: hsl(220 20% 16%) !important;
+  background-color: #232427 !important;
 }
 
 /* Wallet List Items */
 [data-rk] button[data-rk] {
-  background-color: hsl(220 20% 14%) !important;
+  background-color: #1e1f22 !important;
   color: hsl(210 40% 98%) !important;
-  border: 1px solid hsl(220 15% 18%) !important;
+  border: 1px solid #27282c !important;
   border-radius: 0.75rem !important;
   transition: all 0.2s ease !important;
 }
 
 [data-rk] button[data-rk]:hover {
-  background-color: hsl(220 20% 16%) !important;
+  background-color: #232427 !important;
   border-color: #7bb8ff !important;
 }
 
@@ -152,7 +152,7 @@ div[style*="background: rgba(0, 0, 0"] {
 .rainbowkit-input {
   background-color: #121213 !important;
   color: hsl(210 40% 98%) !important;
-  border: 1px solid hsl(220 15% 18%) !important;
+  border: 1px solid #27282c !important;
   border-radius: 0.75rem !important;
 }
 
@@ -175,15 +175,15 @@ div[style*="background: rgba(0, 0, 0"] {
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(220 20% 10%);
+  background: #141417;
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(220 15% 20%);
+  background: #2c2d31;
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(220 15% 25%);
+  background: #3a3b40;
 }

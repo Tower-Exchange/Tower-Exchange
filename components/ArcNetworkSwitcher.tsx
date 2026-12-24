@@ -14,7 +14,7 @@ export default function ArcNetworkSwitcher({
   return (
     <div className="relative">
       <div
-        className={`flex items-center rounded-lg bg-secondary ${
+        className={`flex items-center rounded-lg border border-foreground/15 bg-secondary ${
           compact ? "gap-2 px-3 py-2" : "gap-2 px-4 py-2"
         }`}
       >

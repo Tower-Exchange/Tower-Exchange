@@ -60,6 +60,7 @@ import SettingsModal from "./SettingsModal";
 import TokenInput from "./reusable/TokenInput";
 import SwapNotification from "./SwapNotification";
 import RouterDisplay from "./RouterDisplay";
+import TradeModeDropdown from "./TradeModeDropdown";
 import StableFxPanel, {
   type StableFxTransactionProgress,
 } from "./StableFxPanel";
@@ -4265,32 +4266,19 @@ const SwapCard = ({
           className="bg-[#191A1C] border border-border rounded-2xl px-6 pt-6 pb-6 flex flex-col"
           whileHover={{ boxShadow: "0 0 30px rgba(59, 130, 246, 0.1)" }}
         >
-          <div className="mb-4 flex items-center justify-between">
-            <div className="inline-flex items-center gap-1 rounded-full bg-[#121211] p-1">
-              <span className="px-3 py-1.5 text-xs font-medium rounded-full bg-accent text-foreground">
-                Swap
-              </span>
-              <button
-                type="button"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  handleNavigateToBridge();
-                }}
-                onClick={(event) => {
-                  event.preventDefault();
-                  handleNavigateToBridge();
-                }}
-                className="px-3 py-1.5 text-xs font-medium rounded-full text-muted-foreground"
-              >
-                Bridge
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
+          <div className="relative z-30 mb-4 flex items-center justify-between gap-3">
+            <TradeModeDropdown
+              value="swap"
+              onSelect={(mode) => {
+                if (mode === "bridge") handleNavigateToBridge();
+              }}
+            />
+            <div className="flex items-center gap-0.5 rounded-full border border-border bg-secondary p-0.5">
               <motion.button
                 type="button"
                 aria-label="Open activity tab"
                 onClick={() => setIsActivityOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-lg p-2 transition-colors cursor-pointer ml-1 ${shouldShowActivityPendingIndicator ? "bg-secondary hover:bg-secondary" : "hover:bg-secondary"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full p-1.5 transition-colors cursor-pointer ${shouldShowActivityPendingIndicator ? "bg-accent hover:bg-accent" : "hover:bg-accent"}`}
                 variants={{
                   hover: { scale: 1.1 },
                   tap: { scale: 0.9 },
@@ -4323,7 +4311,7 @@ const SwapCard = ({
                   }
                   resetSwapForm();
                 }}
-                className="p-2 rounded-lg hover:bg-secondary transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-accent transition-colors cursor-pointer"
                 whileHover={{ scale: 1.1, rotate: 90 }}
                 whileTap={{ scale: 0.9 }}
               >
@@ -4332,7 +4320,7 @@ const SwapCard = ({
               {/* Chart icon — uncomment later
               <motion.button
                 onClick={() => setIsChartOpen(!isChartOpen)}
-                className="p-2 rounded-lg hover:bg-secondary transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-accent transition-colors cursor-pointer"
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
               >
@@ -4341,7 +4329,7 @@ const SwapCard = ({
               */}
               <motion.button
                 onClick={() => setIsSettingsOpen(true)}
-                className="p-2 rounded-lg hover:bg-secondary transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-accent transition-colors cursor-pointer"
                 whileHover={{ scale: 1.1, rotate: 90 }}
                 whileTap={{ scale: 0.9 }}
               >
@@ -4349,7 +4337,6 @@ const SwapCard = ({
               </motion.button>
             </div>
           </div>
-
           {!selectedStableFxPair && SWAPS_DISABLED && (
             <div className="mb-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-100">
               {SWAPS_DISABLED_MESSAGE}
@@ -4373,7 +4360,7 @@ const SwapCard = ({
           )}
 
           {/* Sell Section */}
-          <div className="rounded-xl bg-[#151617] p-4 mb-2">
+          <div className="rounded-t-xl rounded-b-none bg-[#171719] p-4">
             <div className="flex items-center justify-between mb-2 ">
               <span className="text-sm text-muted-foreground">Sell</span>
               <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
@@ -4414,8 +4401,8 @@ const SwapCard = ({
             </div>
           </div>
 
-          {/* Swap Arrow Button */}
-          <div className="flex justify-center -my-6 relative z-10">
+          {/* Swap Arrow Button — sits exactly on the seam between the touching Sell/Receive boxes */}
+          <div className="flex justify-center -my-5 relative z-10">
             <motion.button
               onClick={handleSwapTokens}
               className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center hover:bg-accent transition-colors"
@@ -4428,7 +4415,7 @@ const SwapCard = ({
           </div>
 
           {/* Receive Section */}
-          <div className="rounded-xl bg-[#151617] p-4 mt-2 mb-6">
+          <div className="rounded-b-xl rounded-t-none bg-[#121213] p-4 mb-6">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm text-muted-foreground">Receive</span>
               {receiveToken && (

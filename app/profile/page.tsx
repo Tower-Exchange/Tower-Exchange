@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import TokenTicker from "@/components/TokenTicker";
@@ -17,6 +18,7 @@ import { useTowerNetworkMode } from "@/lib/hooks/useTowerNetworkMode";
 import { uploadProfilePicture, saveProfileData, loadProfileData } from "@/lib/profileService";
 import { AppErrorModal } from "@/components/AppErrorModal";
 import { useRainbowKitAuth } from "@/lib/use-rainbowkit-auth";
+import { isBorrowEnabled, isEarnEnabled } from "@/lib/lending/config";
 import badgeClaimedImage from "@/public/assets/Squire 2.svg";
 import {
   fetchSquireBadgeStatus,
@@ -34,18 +36,26 @@ import {
   };
 };
 
-type ProfileTab = "positions" | "activities" | "badges";
+type ProfileTab = "positions" | "lending" | "activities" | "badges";
 
 const profileTabs: Array<{ id: ProfileTab; label: string }> = [
   { id: "positions", label: "Positions" },
+  { id: "lending", label: "Lending" },
   { id: "activities", label: "Activities" },
   { id: "badges", label: "Badges" },
 ];
+
+// Pulls in Circle's kit, so it loads only when the Lending tab is opened.
+const LendingPortfolio = dynamic(
+  () => import("@/components/lending/LendingPortfolio"),
+  { ssr: false },
+);
 
 const ProfileContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<ProfileTab>("positions");
+  const lendingEnabled = isEarnEnabled() || isBorrowEnabled();
   const { authenticated, user } = useRainbowKitAuth();
   const { mode: arcNetworkMode } = useTowerNetworkMode();
   const [chainId, setChainId] = useState<string | null>(null);
@@ -98,12 +108,13 @@ const ProfileContent = () => {
   useEffect(() => {
     if (
       requestedTab === "positions" ||
+      (requestedTab === "lending" && lendingEnabled) ||
       requestedTab === "activities" ||
       requestedTab === "badges"
     ) {
       setActiveTab(requestedTab);
     }
-  }, [requestedTab]);
+  }, [requestedTab, lendingEnabled]);
 
   useEffect(() => {
     const walletAddress = user?.wallet?.address?.trim().toLowerCase();
@@ -345,15 +356,17 @@ const ProfileContent = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="mb-8 flex w-fit items-center gap-1 rounded-xl border border-border bg-card p-1 sm:gap-4"
+          className="mb-8 flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden"
         >
-          {profileTabs.map((tab) => (
+          {profileTabs
+            .filter((tab) => tab.id !== "lending" || lendingEnabled)
+            .map((tab) => (
             <motion.button
               key={tab.id}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => handleTabChange(tab.id)}
-              className={`rounded-lg px-4 py-3 font-medium transition-all sm:px-6 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2.5 text-[13px] font-medium transition-all min-[400px]:px-3 min-[400px]:text-sm sm:px-6 sm:py-3 sm:text-base ${
                 activeTab === tab.id
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -372,6 +385,7 @@ const ProfileContent = () => {
               onTotalValueChange={setTotalPortfolioValue}
             />
           )}
+          {activeTab === "lending" && lendingEnabled && <LendingPortfolio />}
           {activeTab === "activities" && (
             <Activities
               isWalletConnected={authenticated}
@@ -387,6 +401,7 @@ const ProfileContent = () => {
             />
           )}
         </AnimatePresence>
+
       </main>
       </div>
     </>

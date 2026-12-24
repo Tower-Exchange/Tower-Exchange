@@ -214,15 +214,15 @@ function EnabledBridgeSelectContent() {
     token.symbol.toLowerCase() === (oppositeTokenSymbol ?? "").toLowerCase();
 
   return (
-    <main className="flex-1 flex items-center justify-center py-10 px-4 min-h-screen">
+    <main className="flex-1 flex items-center justify-center py-10 px-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-4xl rounded-3xl border border-border/70 bg-[#101113] shadow-2xl overflow-hidden flex"
+        className="w-full max-w-4xl md:h-[min(37.5rem,calc(100dvh-15rem))] md:min-h-[26rem] rounded-3xl border border-border/70 bg-[#101113] shadow-2xl overflow-hidden flex"
       >
         {/* Left: chain list */}
-        <aside className="hidden md:flex w-64 flex-col border-r border-border/70 bg-[#101113] h-screen max-h-screen">
+        <aside className="hidden md:flex w-64 flex-col border-r border-border/70 bg-[#101113] h-full">
           <div className="px-4 py-4 border-b border-border/60 space-y-3">
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
@@ -316,7 +316,7 @@ function EnabledBridgeSelectContent() {
         </aside>
 
         {/* Right: token list */}
-        <section className="flex flex-1 flex-col bg-[#101113]">
+        <section className="flex min-h-0 flex-1 flex-col bg-[#101113]">
           <header className="flex items-center justify-between px-5 py-4 border-b border-border/60">
             <div className="flex flex-col gap-1">
               <h2 className="text-sm font-semibold text-foreground">
