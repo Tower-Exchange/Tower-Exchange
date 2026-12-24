@@ -26,6 +26,7 @@
     "@dynamic-labs/ethereum": "^4.77.3",
     "@dynamic-labs/sdk-react-core": "^4.77.3",
     "@dzapio/sdk": "^2.0.44",
+    "@hinkal/common": "^0.4.1",
     "@radix-ui/react-slot": "^1.2.4",
     "@rainbow-me/rainbowkit": "^2.2.11",
     "@solana/kit": "^5.5.1",
@@ -48,6 +49,7 @@
     "tailwind-merge": "^3.4.0",
     "use-debounce": "^10.1.0",
     "uuid": "^9.0.0",
+    "valtio": "^1.13.2",
     "viem": "2.48.4",
     "wagmi": "^2.19.5"
   },

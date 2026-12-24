@@ -17,20 +17,61 @@ export type TowerSwapExecutionParams = {
   routeCalldata: Hex;
 };
 
-const resolveV2Address = (): Address | null => {
+const BASE_CHAIN_ID = 8453;
+
+const resolveV2Address = (chainId?: number): Address | null => {
   const candidate =
-    process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_V2_ADDRESS ||
-    process.env.TOWER_SWAP_EXECUTOR_V2_ADDRESS;
+    chainId === BASE_CHAIN_ID
+      ? process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_BASE_ADDRESS ||
+        process.env.TOWER_SWAP_EXECUTOR_BASE_ADDRESS
+      : process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_V2_ADDRESS ||
+        process.env.TOWER_SWAP_EXECUTOR_V2_ADDRESS;
 
   return candidate && isAddress(candidate) ? getAddress(candidate) : null;
 };
+
+const TOWER_SWAP_EXECUTOR_MAINNET_DEFAULT =
+  "0xeB8940752Fa12944d3b2D736d51fA36E4dA32BC8" as Address;
+const TOWER_SWAP_EXECUTOR_TESTNET_DEFAULT =
+  "0x2De8906a641d65d490bC60A4179d961d59742bCb" as Address;
 
 /**
  * A V2 address is opt-in so a deployed frontend keeps using the legacy
  * executor until the new contract has been deployed and configured.
  */
 export const getTowerSwapExecutorV2Address = resolveV2Address;
-export const isTowerSwapExecutorV2Enabled = () => Boolean(resolveV2Address());
+export const isTowerSwapExecutorV2Enabled = (chainId?: number) =>
+  Boolean(resolveV2Address(chainId));
+
+/** Resolves the active Tower fee executor on either Arc network. */
+export const getTowerSwapExecutorAddress = (chainId: number): Address | null => {
+  if (chainId === 5042) {
+    return (
+      resolveV2Address() ||
+      (process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_MAINNET_ADDRESS &&
+      isAddress(process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_MAINNET_ADDRESS)
+        ? getAddress(process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_MAINNET_ADDRESS)
+        : TOWER_SWAP_EXECUTOR_MAINNET_DEFAULT)
+    );
+  }
+
+  if (chainId === 5042002) {
+    return (
+      (process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_ADDRESS &&
+      isAddress(process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_ADDRESS)
+        ? getAddress(process.env.NEXT_PUBLIC_TOWER_SWAP_EXECUTOR_ADDRESS)
+        : TOWER_SWAP_EXECUTOR_TESTNET_DEFAULT)
+    );
+  }
+
+  if (chainId === BASE_CHAIN_ID) {
+    // There is intentionally no Base fallback. A Base route can become
+    // executable only after its deployment address is configured explicitly.
+    return resolveV2Address(BASE_CHAIN_ID);
+  }
+
+  return null;
+};
 
 export const TOWER_SWAP_EXECUTOR_READ_ABI = [
   {

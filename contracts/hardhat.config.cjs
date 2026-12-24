@@ -31,6 +31,13 @@ const config = {
       chainId: 5042,
       timeout: 180000,
     },
+    // Base Mainnet
+    base: {
+      url: process.env.BASE_RPC_URL || "https://mainnet.base.org",
+      accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : [],
+      chainId: 8453,
+      timeout: 60000,
+    },
     // Base Sepolia
     "base-sepolia": {
       url: process.env.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org',
@@ -120,6 +127,14 @@ const config = {
         urls: {
           apiURL: "https://api.etherscan.io/v2/api",
           browserURL: "https://arc.etherscan.io"
+        }
+      },
+      {
+        network: "base",
+        chainId: 8453,
+        urls: {
+          apiURL: "https://api.etherscan.io/v2/api",
+          browserURL: "https://basescan.org"
         }
       },
       {

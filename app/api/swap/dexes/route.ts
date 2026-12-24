@@ -20,6 +20,12 @@ import {
   UNISWAP_DEX_NAME,
 } from "@/lib/uniswapDex";
 import { getUnitFlowDexInfo } from '@/lib/unitflowDex';
+import {
+  BASE_STABLECOINS,
+  BASE_SWAP_CHAIN_ID,
+  getBaseSwapDexCapabilities,
+  isBaseSwapChain,
+} from "@/lib/baseSwap";
 import { resolveSwapBackendUrl } from '@/lib/resolveSwapBackendUrl';
 import { withFrontendOriginGate } from "@/lib/server/frontendRequestGuard";
 
@@ -38,6 +44,10 @@ type DexInfo = {
   supportedTokens?: readonly string[];
   feeTiers?: readonly number[];
   poolAddresses?: readonly string[];
+  baseSupport?: string;
+  execution?: string;
+  supportedStablecoins?: readonly string[];
+  reason?: string;
 };
 
 const HIDDEN_DEX_IDS = new Set([
@@ -220,8 +230,25 @@ const getVisibleDexes = (dexes: DexInfo[]) => {
  * GET /api/swap/dexes
  * Returns list of available DEX routers for swap operations
  */
-export async function getSwapDexesResponse() {
+export async function getSwapDexesResponse(requestedChainId?: number) {
   try {
+    if (isBaseSwapChain(requestedChainId ?? Number.NaN)) {
+      return NextResponse.json({
+        success: true,
+        chainId: BASE_SWAP_CHAIN_ID,
+        executable: false,
+        message:
+          "Base swap venues are scaffolded. Deploy the Base TowerSwapExecutorV2 and allowlist a reviewed adapter before enabling routes.",
+        stablecoins: Object.values(BASE_STABLECOINS),
+        data: getBaseSwapDexCapabilities().map((dex) => ({
+          ...dex,
+          chainId: BASE_SWAP_CHAIN_ID,
+          enabled: false,
+          type: "scaffold",
+        })),
+      });
+    }
+
     const synthraDex = getCanonicalSynthraDex();
     const unitFlowDex = getCanonicalUnitFlowDex();
     const towerDex = isTowerDexEnabled() ? getCanonicalTowerDex() : null;
@@ -305,6 +332,9 @@ export async function getSwapDexesResponse() {
   }
 }
 
-export const GET = withFrontendOriginGate(async (_request: NextRequest) =>
-  getSwapDexesResponse(),
-);
+export const GET = withFrontendOriginGate(async (request: NextRequest) => {
+  const requestedChainId = Number(request.nextUrl.searchParams.get("chainId"));
+  return getSwapDexesResponse(
+    Number.isInteger(requestedChainId) ? requestedChainId : undefined,
+  );
+});

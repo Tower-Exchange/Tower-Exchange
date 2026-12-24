@@ -27,6 +27,20 @@ const isCloudflareChallenge = (status, text) =>
   );
 
 function getExplorerConfig(networkName) {
+  if (networkName === "base") {
+    return {
+      apiURL: "https://api.etherscan.io/v2/api",
+      browserURL: "https://basescan.org",
+    };
+  }
+
+  if (networkName === "base-sepolia") {
+    return {
+      apiURL: "https://api-sepolia.basescan.org/api",
+      browserURL: "https://sepolia.basescan.org",
+    };
+  }
+
   if (networkName !== "arc-mainnet" && process.env.ARC_EXPLORER_API_URL) {
     return {
       apiURL: process.env.ARC_EXPLORER_API_URL.replace(/\/$/, ""),

@@ -7,6 +7,7 @@ import {
   Settings,
   ChevronDown,
   Wallet,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -77,11 +78,19 @@ import {
   fetchArcTokenUsdPrices,
 } from "@/lib/tokenUsdPrices";
 import { useRainbowKitAuth } from "@/lib/use-rainbowkit-auth";
+import { wagmiConfig } from "@/lib/wagmi-config";
+import { switchChain } from "wagmi/actions";
 import {
   getBrowserWalletChainId,
   getBrowserWalletProvider,
   type BrowserWalletTransactionReceipt,
 } from "@/lib/browser-wallet";
+import {
+  createHinkalPrivacyClient,
+  type HinkalPrivacyClient,
+  type HinkalPlatformFee,
+  type HinkalPrivacyQuote,
+} from "@/lib/hinkalPrivacySwap";
 import arcTestnetLogo from "@/public/assets/ARCSvg.svg";
 const NATIVE_USDC_GAS_RESERVE = 0.05;
 const QUOTE_REFRESH_INTERVAL_MS = 10000;
@@ -90,6 +99,9 @@ const QUOTE_REVEAL_WAIT_MS = 12_000;
 const TOKEN_PRICE_REFRESH_INTERVAL_MS = 60_000;
 const SWAP_SUCCESS_NOTIFICATION_DURATION_MS = 10000;
 const SWAP_SUCCESS_RESET_DELAY_MS = SWAP_SUCCESS_NOTIFICATION_DURATION_MS + 500;
+const HINKAL_QUOTE_MAX_AGE_MS = 45_000;
+const HINKAL_SCHEDULE_POLL_INTERVAL_MS = 5_000;
+const HINKAL_SCHEDULE_MAX_WAIT_MS = 15 * 60 * 1000;
 const STABLEFX_INSTANT_TENOR_MS = 30 * 60 * 1000;
 const ARC_NATIVE_USDC_DECIMALS = 18;
 const RECEIPT_REQUEST_TIMEOUT_MS = 12000;
@@ -107,6 +119,18 @@ const OUTPUT_DISPLAY_DECIMALS: Partial<Record<SwapTokenSymbol, number>> = {
   cNGN: 6,
   QCAD: 6,
 };
+const ERC20_TRANSFER_ABI = [
+  {
+    type: "function",
+    name: "transfer",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
 
 const getOutputDisplayDecimals = (symbol?: SwapTokenSymbol | null) =>
   symbol ? (OUTPUT_DISPLAY_DECIMALS[symbol] ?? 6) : 6;
@@ -331,6 +355,16 @@ const ERC20_ALLOWANCE_ABI = [
   },
 ] as const;
 
+const ERC20_BALANCE_OF_ABI = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+] as const;
+
 const readArcErc20Allowance = async (
   token: string,
   owner: string,
@@ -352,6 +386,32 @@ const readArcErc20Allowance = async (
     ],
     RECEIPT_REQUEST_TIMEOUT_MS,
     "Allowance lookup",
+    rpcUrl,
+  );
+
+  return BigInt(result || "0x0");
+};
+
+const readArcErc20Balance = async (
+  token: string,
+  owner: string,
+  rpcUrl: string,
+) => {
+  const result = await callArcRpc<string>(
+    "eth_call",
+    [
+      {
+        to: token,
+        data: encodeFunctionData({
+          abi: ERC20_BALANCE_OF_ABI,
+          functionName: "balanceOf",
+          args: [owner as Address],
+        }),
+      },
+      "latest",
+    ],
+    RECEIPT_REQUEST_TIMEOUT_MS,
+    "Private swap balance lookup",
     rpcUrl,
   );
 
@@ -903,7 +963,7 @@ const SwapCard = ({
   const { mode: arcNetworkMode, isReady: isNetworkModeReady } =
     useTowerNetworkMode();
   const arcRpcUrl = getArcRpcProxyPath(arcNetworkMode);
-  const { user, login, authenticated } = useRainbowKitAuth();
+  const { user, login, authenticated, connector } = useRainbowKitAuth();
   const bridgeNavigationStartedRef = useRef(false);
   const swapBalanceRequestIdRef = useRef(0);
   const stableFxRefreshHandlerRef = useRef<(() => void) | null>(null);
@@ -1173,6 +1233,25 @@ const SwapCard = ({
   const stableFxToCurrency = isStableFxCurrency(receiveToken?.symbol)
     ? receiveToken.symbol
     : null;
+  const [isPrivateSwapEnabled, setIsPrivateSwapEnabled] = useState(false);
+  const [privacyQuoteSummary, setPrivacyQuoteSummary] = useState<{
+    formKey: string;
+    expectedAmount: bigint;
+    quotedAt: number;
+  } | null>(null);
+  const [isPrivacyQuoteLoading, setIsPrivacyQuoteLoading] = useState(false);
+  const [privacyQuoteFailureKey, setPrivacyQuoteFailureKey] = useState<
+    string | null
+  >(null);
+  const hinkalPrivacyClientRef = useRef<HinkalPrivacyClient | null>(null);
+  const privacyQuoteRef = useRef<HinkalPrivacyQuote | null>(null);
+  const paidPrivacyPlatformFeeRef = useRef<{
+    formKey: string;
+    fee: HinkalPlatformFee;
+    transactionHash: string;
+  } | null>(null);
+  const privacyQuoteExpiryTimerRef = useRef<number | null>(null);
+  const privacyQuoteRequestIdRef = useRef(0);
 
   const quoteRequestIdRef = useRef(0);
   const activeQuoteKeyRef = useRef<string | null>(null);
@@ -1195,6 +1274,21 @@ const SwapCard = ({
     }
   }, []);
 
+  const clearPrivacyQuote = useCallback(() => {
+    // Invalidate a quote request that may still be awaiting Hinkal or a wallet
+    // signature. Its response must not overwrite a newer form selection.
+    privacyQuoteRequestIdRef.current += 1;
+    privacyQuoteRef.current = null;
+    setIsPrivacyQuoteLoading(false);
+    setPrivacyQuoteSummary(null);
+    setPrivacyQuoteFailureKey(null);
+
+    if (privacyQuoteExpiryTimerRef.current !== null) {
+      window.clearTimeout(privacyQuoteExpiryTimerRef.current);
+      privacyQuoteExpiryTimerRef.current = null;
+    }
+  }, []);
+
   const resetSwapQuote = useCallback(() => {
     quoteRequestIdRef.current += 1;
     activeQuoteKeyRef.current = null;
@@ -1209,9 +1303,19 @@ const SwapCard = ({
     setQuoteFailureMessage(null);
     setRouteOptions([]);
     setSelectedRouterId(undefined);
-  }, [clearQuoteRevealTimer]);
+    clearPrivacyQuote();
+  }, [clearPrivacyQuote, clearQuoteRevealTimer]);
 
-  useEffect(() => () => clearQuoteRevealTimer(), [clearQuoteRevealTimer]);
+  useEffect(
+    () => () => {
+      clearQuoteRevealTimer();
+      privacyQuoteRequestIdRef.current += 1;
+      if (privacyQuoteExpiryTimerRef.current !== null) {
+        window.clearTimeout(privacyQuoteExpiryTimerRef.current);
+      }
+    },
+    [clearQuoteRevealTimer],
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -1445,7 +1549,7 @@ const SwapCard = ({
     return routeOptions[0]?.dexName || "Swap";
   }, [routeOptions, selectedRouterId]);
 
-  const openSwapStepsModal = useCallback(() => {
+  const openSwapStepsModal = useCallback((routeName?: string) => {
     setSwapStepsDetails({
       sellAmount,
       sellTokenSymbol: sellToken.symbol,
@@ -1453,7 +1557,7 @@ const SwapCard = ({
       receiveAmount,
       receiveTokenSymbol: receiveToken?.symbol || "",
       receiveTokenIcon: receiveToken?.icon,
-      dexName: getActiveSwapRouteName(),
+      dexName: routeName || getActiveSwapRouteName(),
     });
     setSwapStepsFailureMessage(null);
     setSwapStepsFailedPhase("confirm");
@@ -1558,7 +1662,20 @@ const SwapCard = ({
     sellAmount !== "0.00" &&
     Boolean(receiveToken) &&
     !selectedStableFxPair &&
+    !isPrivateSwapEnabled &&
     isSupportedSwapPair(sellToken.symbol, receiveToken?.symbol);
+  const privacyQuoteFormKey = [
+    arcNetworkMode,
+    user?.wallet?.address?.toLowerCase() || "",
+    sellToken.id,
+    receiveToken?.id || "",
+    sellAmount,
+    slippageTolerance,
+  ].join(":");
+  const hasCurrentPrivacyQuote =
+    Boolean(privacyQuoteRef.current) &&
+    privacyQuoteSummary?.formKey === privacyQuoteFormKey &&
+    Date.now() - (privacyQuoteSummary?.quotedAt ?? 0) < HINKAL_QUOTE_MAX_AGE_MS;
   const bestDisplayedRouteOption = getBestRouteOption(routeOptions);
   const isReceiveQuoteLoading =
     Boolean(receiveToken) &&
@@ -1748,6 +1865,14 @@ const SwapCard = ({
     sellAmount !== "0.00" &&
     parseFloat(receiveAmount) > 0 &&
     receiveAmount !== "0.00";
+  const canRequestPrivacyQuote =
+    isWalletConnected &&
+    !selectedStableFxPair &&
+    Boolean(receiveToken) &&
+    Number.isFinite(sellAmountValue) &&
+    sellAmountValue > 0 &&
+    !isSwapBalanceInsufficient &&
+    isSupportedSwapPair(sellToken.symbol, receiveToken?.symbol);
   const shouldFetchSwapQuotes = hasValidSwapQuoteInput;
 
   const availableRouterIds = useMemo(() => {
@@ -2128,8 +2253,34 @@ const SwapCard = ({
   }, [getQuoteForSwap]);
 
   useEffect(() => {
+    hinkalPrivacyClientRef.current = null;
+    paidPrivacyPlatformFeeRef.current = null;
     resetSwapQuote();
   }, [arcNetworkMode, resetSwapQuote]);
+
+  useEffect(() => {
+    hinkalPrivacyClientRef.current = null;
+    paidPrivacyPlatformFeeRef.current = null;
+    clearPrivacyQuote();
+  }, [clearPrivacyQuote, connector, user?.wallet?.address]);
+
+  useEffect(() => {
+    if (
+      paidPrivacyPlatformFeeRef.current &&
+      paidPrivacyPlatformFeeRef.current.formKey !== privacyQuoteFormKey
+    ) {
+      paidPrivacyPlatformFeeRef.current = null;
+    }
+  }, [privacyQuoteFormKey]);
+
+  useEffect(() => {
+    if (!selectedStableFxPair || !isPrivateSwapEnabled) {
+      return;
+    }
+
+    setIsPrivateSwapEnabled(false);
+    resetSwapQuote();
+  }, [isPrivateSwapEnabled, resetSwapQuote, selectedStableFxPair]);
 
   useEffect(() => {
     if (!shouldFetchSwapQuotes || swapState === "loading") {
@@ -2181,6 +2332,7 @@ const SwapCard = ({
       return;
     }
 
+    clearPrivacyQuote();
     setSellAmount(value);
     const nextAmount = Number.parseFloat(value);
     const shouldSearchRoute =
@@ -2188,6 +2340,7 @@ const SwapCard = ({
       nextAmount > 0 &&
       Boolean(receiveToken) &&
       !selectedStableFxPair &&
+      !isPrivateSwapEnabled &&
       isSupportedSwapPair(sellToken.symbol, receiveToken?.symbol);
 
     if (shouldSearchRoute) {
@@ -2226,6 +2379,11 @@ const SwapCard = ({
     handleSellAmountChange(maxAmount);
   };
 
+  const handleSlippageChange = (value: number) => {
+    clearPrivacyQuote();
+    setSlippageTolerance(value);
+  };
+
   // Handle wallet connection
   const handleConnectWallet = async () => {
     if (authenticated) {
@@ -2241,6 +2399,436 @@ const SwapCard = ({
     } catch (error) {
       console.error("Wallet connection failed:", error);
       setSwapState("idle");
+    }
+  };
+
+  const requestPrivacyQuote = useCallback(async () => {
+    clearPrivacyQuote();
+    const requestId = privacyQuoteRequestIdRef.current;
+
+    try {
+      if (!user?.wallet?.address) {
+        throw new Error("Connect your wallet to get a private quote.");
+      }
+      if (!receiveToken) {
+        throw new Error("Select a receive token first.");
+      }
+      if (selectedStableFxPair) {
+        throw new Error("Private routing is not available for Circle StableFX trades.");
+      }
+      if (!isSupportedSwapPair(sellToken.symbol, receiveToken.symbol)) {
+        throw new Error("This token pair is not available for private routing.");
+      }
+
+      const amount = parseUnits(
+        sellAmount,
+        TOKEN_DECIMALS[sellToken.symbol] ?? 18,
+      );
+      if (amount <= 0n) {
+        throw new Error("Enter an amount greater than zero to get a private quote.");
+      }
+
+      setIsPrivacyQuoteLoading(true);
+      setQuoteFailureMessage(null);
+
+      const privacyChainId = ARC_NETWORK_CHAIN_ID[arcNetworkMode];
+      if (user.wallet.chainId !== privacyChainId) {
+        await switchChain(wagmiConfig, { chainId: privacyChainId });
+      }
+
+      const sourceTokenAddress =
+        getArcSwapTokenAddress(sellToken.symbol, arcNetworkMode) ?? null;
+      const destinationTokenAddress =
+        getArcSwapTokenAddress(receiveToken.symbol, arcNetworkMode) ?? null;
+      if (!sourceTokenAddress || !destinationTokenAddress) {
+        throw new Error("This token pair is not configured for private routing.");
+      }
+
+      if (!connector) {
+        throw new Error("Your wallet connector is unavailable. Reconnect and try again.");
+      }
+
+      const recipientAddress = user.wallet.address;
+      const paidPlatformFee =
+        paidPrivacyPlatformFeeRef.current?.formKey === privacyQuoteFormKey
+          ? paidPrivacyPlatformFeeRef.current.fee
+          : null;
+      const client =
+        hinkalPrivacyClientRef.current ??
+        (await createHinkalPrivacyClient(connector, wagmiConfig));
+      hinkalPrivacyClientRef.current = client;
+
+      const quote = await client.getPublicToPublicSwapQuote({
+        chainId: privacyChainId,
+        sourceTokenAddress,
+        destinationTokenAddress,
+        amount,
+        recipientAddress,
+        slippagePercent: slippageTolerance,
+        paidPlatformFee,
+      });
+      const quotedAt = Date.now();
+      const quoteAmount = Number.parseFloat(
+        formatUnits(
+          quote.expectedAmount,
+          TOKEN_DECIMALS[receiveToken.symbol] ?? 18,
+        ),
+      );
+
+      if (requestId !== privacyQuoteRequestIdRef.current) {
+        return;
+      }
+
+      privacyQuoteRef.current = quote;
+      setPrivacyQuoteSummary({
+        formKey: privacyQuoteFormKey,
+        expectedAmount: quote.expectedAmount,
+        quotedAt,
+      });
+      setReceiveAmount(
+        Number.isFinite(quoteAmount)
+          ? quoteAmount.toFixed(getOutputDisplayDecimals(receiveToken.symbol))
+          : "0.00",
+      );
+      privacyQuoteExpiryTimerRef.current = window.setTimeout(() => {
+        if (requestId !== privacyQuoteRequestIdRef.current) {
+          return;
+        }
+        privacyQuoteRef.current = null;
+        privacyQuoteExpiryTimerRef.current = null;
+        setPrivacyQuoteSummary(null);
+        setReceiveAmount("0.00");
+      }, HINKAL_QUOTE_MAX_AGE_MS);
+    } catch (error) {
+      if (requestId !== privacyQuoteRequestIdRef.current) {
+        return;
+      }
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to get a private Hinkal quote. Please try again.";
+      clearPrivacyQuote();
+      setPrivacyQuoteFailureKey(privacyQuoteFormKey);
+      setQuoteFailureMessage("Private quote unavailable. Retrying shortly.");
+      console.warn("[SwapCard] Private quote error:", message);
+    } finally {
+      if (requestId === privacyQuoteRequestIdRef.current) {
+        setIsPrivacyQuoteLoading(false);
+      }
+    }
+  }, [
+    arcNetworkMode,
+    clearPrivacyQuote,
+    connector,
+    privacyQuoteFormKey,
+    receiveToken,
+    sellAmount,
+    sellToken.symbol,
+    selectedStableFxPair,
+    slippageTolerance,
+    user?.wallet?.address,
+    user?.wallet?.chainId,
+  ]);
+
+  useEffect(() => {
+    if (
+      !isPrivateSwapEnabled ||
+      !canRequestPrivacyQuote ||
+      hasCurrentPrivacyQuote ||
+      isPrivacyQuoteLoading ||
+      swapState === "loading" ||
+      swapState === "pending"
+    ) {
+      return;
+    }
+
+    const quoteDelay =
+      privacyQuoteFailureKey === privacyQuoteFormKey
+        ? QUOTE_REFRESH_INTERVAL_MS
+        : QUOTE_INPUT_DEBOUNCE_MS;
+    const debounceId = window.setTimeout(() => {
+      void requestPrivacyQuote();
+    }, quoteDelay);
+
+    return () => window.clearTimeout(debounceId);
+  }, [
+    canRequestPrivacyQuote,
+    hasCurrentPrivacyQuote,
+    isPrivateSwapEnabled,
+    isPrivacyQuoteLoading,
+    privacyQuoteFailureKey,
+    privacyQuoteFormKey,
+    requestPrivacyQuote,
+    swapState,
+  ]);
+
+  const handleHinkalPrivateSwap = async () => {
+    if (!user?.wallet?.address) {
+      setSwapState("failed");
+      setRevertReason("Wallet not connected");
+      return;
+    }
+
+    const quote = privacyQuoteRef.current;
+    const quoteIsCurrent =
+      quote &&
+      privacyQuoteSummary?.formKey === privacyQuoteFormKey &&
+      Date.now() - privacyQuoteSummary.quotedAt < HINKAL_QUOTE_MAX_AGE_MS;
+
+    if (!quote || !quoteIsCurrent) {
+      clearPrivacyQuote();
+      console.info("[SwapCard] Private quote expired; requesting a fresh quote is required.");
+      return;
+    }
+
+    let submittedPlatformFeeTxHash: string | null = null;
+    let submittedDepositTxHash: string | null = null;
+    let hasTerminalScheduleFailure = false;
+    let terminalScheduleFailure: "failed" | "deposit_failed" | null = null;
+    let successNotificationTimeout: number | undefined;
+    let successResetTimeout: number | undefined;
+
+    try {
+      const client = hinkalPrivacyClientRef.current;
+      if (!client) {
+        throw new Error("Your private session expired. Get a fresh private quote.");
+      }
+
+      setSwapState("loading");
+      setRevertReason(null);
+      openSwapStepsModal("Hinkal Private Routing");
+
+      const paidPlatformFee = paidPrivacyPlatformFeeRef.current;
+      const hasPaidPlatformFee =
+        Boolean(quote.platformFee) &&
+        paidPlatformFee?.formKey === privacyQuoteFormKey &&
+        paidPlatformFee.fee.sourceAmount === quote.platformFee?.sourceAmount &&
+        paidPlatformFee.fee.feeBps === quote.platformFee?.feeBps &&
+        paidPlatformFee.fee.recipientAddress.toLowerCase() ===
+          quote.platformFee?.recipientAddress.toLowerCase();
+
+      const requiredSourceAmount =
+        quote.depositSourceAmount +
+        (quote.platformFee && !hasPaidPlatformFee
+          ? quote.platformFee.sourceAmount
+          : 0n);
+      const liveSourceBalance = await readArcErc20Balance(
+        quote.sourceTokenAddress,
+        user.wallet.address,
+        arcRpcUrl,
+      );
+      if (liveSourceBalance < requiredSourceAmount) {
+        throw new Error(
+          `Your ${sellToken.symbol} balance changed before the private deposit. Refresh the quote and use a lower amount.`,
+        );
+      }
+
+      if (hasPaidPlatformFee && paidPlatformFee) {
+        submittedPlatformFeeTxHash = paidPlatformFee.transactionHash;
+      }
+
+      setSwapStepsPhase("confirm");
+      const { depositTxHash, scheduleId } =
+        await client.executePublicToPublicSwap(quote);
+      submittedDepositTxHash = depositTxHash;
+      // The quote is now consumed. Stop its expiry timer so it cannot reset
+      // the displayed output while Hinkal settles the scheduled route.
+      clearPrivacyQuote();
+      setTransactionHash(depositTxHash);
+      setSwapStepsPhase("wait");
+      setSwapState("pending");
+
+      const depositReceipt = await confirmArcSubmittedTransaction(depositTxHash, {
+        label: "Private deposit",
+        rpcUrl: arcRpcUrl,
+      });
+      if (depositReceipt.status === "0x0") {
+        hasTerminalScheduleFailure = true;
+        terminalScheduleFailure = "deposit_failed";
+        throw new Error(
+          "Hinkal could not confirm the private deposit. The swap amount was not deposited and no new platform fee was charged.",
+        );
+      }
+
+      // Collect the separate Tower fee only after Hinkal has confirmed the
+      // net private deposit. This prevents a failed Hinkal deposit from
+      // charging the user a platform fee.
+      if (quote.platformFee && !hasPaidPlatformFee) {
+        await switchToSelectedArcNetwork();
+        setSwapStepsPhase("confirm");
+
+        const feeProvider = getBrowserWalletProvider();
+        const feePayerAddress = await getActiveWalletAddress(feeProvider);
+        if (feePayerAddress.toLowerCase() !== user.wallet.address.toLowerCase()) {
+          throw new Error("Reconnect the wallet used to request the private quote.");
+        }
+
+        const feeTransaction = await withTimeout(
+          feeProvider.request({
+            method: "eth_sendTransaction",
+            params: [
+              {
+                from: feePayerAddress,
+                // Arc native USDC is exposed at 0x360... with the ERC-20
+                // interface. Its 6-decimal token units must be moved with
+                // transfer(), rather than being used as EVM transaction
+                // value (which uses Arc's 18-decimal gas denomination).
+                to: quote.sourceTokenAddress,
+                value: "0x0",
+                data: encodeFunctionData({
+                  abi: ERC20_TRANSFER_ABI,
+                  functionName: "transfer",
+                  args: [
+                    quote.platformFee.recipientAddress as Address,
+                    quote.platformFee.sourceAmount,
+                  ],
+                }),
+              },
+            ],
+          }) as Promise<unknown>,
+          300000,
+          "Platform fee wallet signing",
+        );
+        submittedPlatformFeeTxHash = extractTransactionHash(
+          feeTransaction,
+          "Platform fee",
+        );
+
+        const walletReceiptLookup = (
+          hash: string,
+          label: string,
+        ): Promise<BrowserWalletTransactionReceipt | null> =>
+          withTimeout(
+            feeProvider.request({
+              method: "eth_getTransactionReceipt",
+              params: [hash],
+            }) as Promise<BrowserWalletTransactionReceipt | null>,
+            RECEIPT_WALLET_LOOKUP_TIMEOUT_MS,
+            label,
+          );
+        const feeReceipt = await confirmArcSubmittedTransaction(
+          submittedPlatformFeeTxHash,
+          {
+            label: "Platform fee",
+            rpcUrl: arcRpcUrl,
+            walletReceiptLookup,
+          },
+        );
+        if (feeReceipt.status === "0x0") {
+          throw new Error("The platform-fee transaction failed on Arc.");
+        }
+        paidPrivacyPlatformFeeRef.current = {
+          formKey: privacyQuoteFormKey,
+          fee: quote.platformFee,
+          transactionHash: submittedPlatformFeeTxHash,
+        };
+      }
+
+      const pollingStartedAt = Date.now();
+      while (Date.now() - pollingStartedAt < HINKAL_SCHEDULE_MAX_WAIT_MS) {
+        const schedule = await client.getScheduleStatus(scheduleId);
+        const statuses = schedule.transactions.map((transaction) =>
+          transaction.status.toLowerCase(),
+        );
+
+        const failedStatus = statuses.find(
+          (status) => status === "failed" || status === "deposit_failed",
+        );
+        if (failedStatus) {
+          hasTerminalScheduleFailure = true;
+          terminalScheduleFailure = failedStatus as
+            | "failed"
+            | "deposit_failed";
+          throw new Error(
+            failedStatus === "deposit_failed"
+              ? "Hinkal could not confirm the private deposit. The swap amount was not deposited."
+              : "Hinkal could not complete the private route. Your funds remain recoverable through Hinkal.",
+          );
+        }
+
+        if (statuses.length > 0 && statuses.every((status) => status === "completed")) {
+          paidPrivacyPlatformFeeRef.current = null;
+          await fetchUserBalances();
+          await logSwapActivity(
+            "Successful",
+            depositTxHash,
+            "Hinkal Private Routing",
+          );
+          setSwapStepsPhase("success");
+          setNotificationSwapDetails({
+            sellAmount,
+            sellTokenSymbol: sellToken.symbol,
+            receiveAmount,
+            receiveTokenSymbol: receiveToken?.symbol || "",
+          });
+          setSwapState("success");
+          setNotification("success");
+          resetSwapForm();
+          window.setTimeout(() => setSwapStepsModalOpen(false), 700);
+          successNotificationTimeout = window.setTimeout(() => {
+            setNotification(null);
+            setNotificationSwapDetails(null);
+          }, SWAP_SUCCESS_NOTIFICATION_DURATION_MS);
+          successResetTimeout = window.setTimeout(() => {
+            setSwapState("idle");
+            setTransactionHash(null);
+            void fetchUserBalances();
+          }, SWAP_SUCCESS_RESET_DELAY_MS);
+          return;
+        }
+
+        await sleep(HINKAL_SCHEDULE_POLL_INTERVAL_MS);
+      }
+
+      // The deposit succeeded, but Hinkal is still settling the private route.
+      // Keep the on-card state pending instead of incorrectly reporting success.
+      setNotification("pending");
+    } catch (error) {
+      if (successNotificationTimeout) clearTimeout(successNotificationTimeout);
+      if (successResetTimeout) clearTimeout(successResetTimeout);
+
+      const message =
+        error instanceof Error ? error.message : "Private swap failed.";
+      const failureMessage =
+        terminalScheduleFailure === "deposit_failed" && submittedPlatformFeeTxHash
+          ? `${message} The platform fee has already been confirmed and will not be submitted again for this quote.`
+          : submittedPlatformFeeTxHash && !submittedDepositTxHash
+          ? `${message} The platform-fee transaction was submitted separately; check it before retrying.`
+          : message;
+      console.warn("[SwapCard] Hinkal private swap error:", {
+        message: failureMessage,
+        platformFeeTxHash: submittedPlatformFeeTxHash,
+        depositTxHash: submittedDepositTxHash,
+      });
+
+      // A connection/polling issue after Hinkal accepted the deposit is not a
+      // failed trade. Leave it pending so the user can inspect the deposit tx.
+      if (submittedDepositTxHash && !hasTerminalScheduleFailure) {
+        setSwapState("pending");
+        setSwapStepsPhase("wait");
+        setNotification("pending");
+        return;
+      }
+
+      // A failed payout may have already moved funds into Hinkal; it must go
+      // through Hinkal recovery rather than a fresh public-to-private retry.
+      if (terminalScheduleFailure === "failed") {
+        paidPrivacyPlatformFeeRef.current = null;
+      }
+
+      if (submittedDepositTxHash) {
+        await logSwapActivity(
+          "Failed",
+          submittedDepositTxHash,
+          "Hinkal Private Routing",
+        );
+      }
+      setSwapStepsPhase("failed");
+      setSwapStepsFailedPhase(submittedDepositTxHash ? "wait" : "confirm");
+      setSwapStepsFailureMessage(failureMessage);
+      setRevertReason(failureMessage);
+      setSwapState("failed");
+      setNotification("failed");
     }
   };
 
@@ -3264,6 +3852,10 @@ const SwapCard = ({
       return "Swap";
     }
 
+    if (isPrivateSwapEnabled) {
+      return "Swap";
+    }
+
     if (isSwapBalanceInsufficient) {
       return "Insufficient Balance";
     }
@@ -3284,10 +3876,12 @@ const SwapCard = ({
       return `${baseStyles} bg-muted hover:bg-muted cursor-not-allowed text-gray-500`;
     }
 
-    if (
-      SWAPS_DISABLED ||
-      (isWalletConnected && (!isSwapActive || isSwapBalanceInsufficient))
-    ) {
+    const isActionDisabled = isPrivateSwapEnabled
+      ? isWalletConnected &&
+        (!canRequestPrivacyQuote || !hasCurrentPrivacyQuote)
+      : isWalletConnected && (!isSwapActive || isSwapBalanceInsufficient);
+
+    if (SWAPS_DISABLED || isActionDisabled) {
       return `${baseStyles} bg-muted hover:bg-muted cursor-not-allowed text-gray-500`;
     }
 
@@ -3351,22 +3945,30 @@ const SwapCard = ({
     return isSwapStepComplete(step) ? "complete" : "pending";
   };
 
+  const isHinkalPrivateRoute =
+    swapStepsDetails.dexName === "Hinkal Private Routing";
   const swapTransactionSteps: TransactionStep[] = [
     {
       id: "approve",
-      label: `Approve ${swapStepsDetails.sellTokenSymbol}`,
+      label: isHinkalPrivateRoute
+        ? "Prepare Hinkal private route"
+        : `Approve ${swapStepsDetails.sellTokenSymbol}`,
       status: getSwapStepStatus("approval"),
       detail:
         swapStepsPhase === "failed" && swapStepsFailedPhase === "approval"
           ? swapStepsFailureMessage || "Approval failed"
           : getSwapStepStatus("approval") === "active"
-            ? "Approving in your wallet"
+            ? isHinkalPrivateRoute
+              ? "Preparing in your wallet"
+              : "Approving in your wallet"
             : undefined,
       kind: "wallet",
     },
     {
       id: "confirm",
-      label: "Confirm Swap",
+      label: isHinkalPrivateRoute
+        ? "Confirm fee and private deposit"
+        : "Confirm Swap",
       status: getSwapStepStatus("confirm"),
       detail:
         swapStepsPhase === "failed" && swapStepsFailedPhase === "confirm"
@@ -3378,13 +3980,17 @@ const SwapCard = ({
     },
     {
       id: "wait",
-      label: "Wait ~2 sec",
+      label: isHinkalPrivateRoute
+        ? "Hinkal relayer settles the route"
+        : "Wait ~2 sec",
       status: getSwapStepStatus("wait"),
       detail:
         swapStepsPhase === "failed" && swapStepsFailedPhase === "wait"
           ? swapStepsFailureMessage || "Confirmation failed"
           : getSwapStepStatus("wait") === "active"
-            ? "Waiting on Arc"
+            ? isHinkalPrivateRoute
+              ? "Waiting for private settlement"
+              : "Waiting on Arc"
             : undefined,
       kind: "wait",
     },
@@ -3846,9 +4452,17 @@ const SwapCard = ({
                 onChange={setReceiveAmount}
                 onClear={resetSwapQuote}
                 usdValueLabel={effectiveReceiveUsdValueLabel}
-                isLoading={isReceiveQuoteLoading}
-                loadingLabel="Searching for best route"
-                disabled={selectedStableFxPair}
+                isLoading={
+                  isPrivateSwapEnabled
+                    ? isPrivacyQuoteLoading
+                    : isReceiveQuoteLoading
+                }
+                loadingLabel={
+                  isPrivateSwapEnabled
+                    ? "Getting quote"
+                    : "Searching for best route"
+                }
+                disabled={selectedStableFxPair || isPrivateSwapEnabled}
                 forceWhiteValue={selectedStableFxPair}
               />
             </div>
@@ -3880,16 +4494,28 @@ const SwapCard = ({
                 whileTap={{ scale: 0.98 }}
               >
                 <Button
-                  onClick={isWalletConnected ? handleSwap : handleConnectWallet}
+                  onClick={
+                    isWalletConnected
+                      ? isPrivateSwapEnabled
+                        ? handleHinkalPrivateSwap
+                        : handleSwap
+                      : handleConnectWallet
+                  }
                   disabled={
                     SWAPS_DISABLED ||
+                    isPrivacyQuoteLoading ||
                     swapState === "loading" ||
                     swapState === "pending" ||
                     (isWalletConnected &&
-                      (!isSwapActive || isSwapBalanceInsufficient))
+                      (isPrivateSwapEnabled
+                        ? !canRequestPrivacyQuote || !hasCurrentPrivacyQuote
+                        : !isSwapActive || isSwapBalanceInsufficient))
                   }
                   className={getButtonStyles()}
                 >
+                  {isPrivacyQuoteLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
                   {getButtonContent()}
                 </Button>
               </motion.div>
@@ -3993,7 +4619,19 @@ const SwapCard = ({
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           slippageTolerance={slippageTolerance}
-          onSlippageChange={setSlippageTolerance}
+          onSlippageChange={handleSlippageChange}
+          privacySwapEnabled={
+            selectedStableFxPair ? undefined : isPrivateSwapEnabled
+          }
+          onPrivacySwapChange={
+            selectedStableFxPair
+              ? undefined
+              : (enabled) => {
+                  setIsPrivateSwapEnabled(enabled);
+                  resetSwapQuote();
+                }
+          }
+          privacySwapDisabled={swapState === "loading" || swapState === "pending"}
         />
       </div>
 

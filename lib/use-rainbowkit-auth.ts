@@ -9,7 +9,7 @@ import { logoutWalletSession } from "@/lib/walletSessionClient";
  * RainbowKit wallet auth hook used by InviteGate and other connect flows.
  */
 export const useRainbowKitAuth = () => {
-  const { address, isConnected, chainId, status } = useAccount();
+  const { address, isConnected, chainId, connector, status } = useAccount();
   const { disconnect } = useDisconnect();
   const { openConnectModal } = useConnectModal();
   const hydrated = useSyncExternalStore(
@@ -50,7 +50,8 @@ export const useRainbowKitAuth = () => {
       ready,
       isReady: ready,
       address,
+      connector,
     }),
-    [address, isConnected, login, logout, ready, user],
+    [address, connector, isConnected, login, logout, ready, user],
   );
 };

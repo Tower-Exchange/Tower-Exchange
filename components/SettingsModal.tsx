@@ -1,5 +1,5 @@
 "use client";
-import { X } from "lucide-react";
+import { ShieldCheck, ShieldOff, X } from "lucide-react";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -9,6 +9,9 @@ interface SettingsModalProps {
   slippageTolerance: number;
   onSlippageChange: (value: number) => void;
   title?: string;
+  privacySwapEnabled?: boolean;
+  onPrivacySwapChange?: (enabled: boolean) => void;
+  privacySwapDisabled?: boolean;
 }
 
 const PRESET_SLIPPAGE = [0.1, 0.2, 0.5, 1, 5];
@@ -19,6 +22,9 @@ const SettingsModal = ({
   slippageTolerance,
   onSlippageChange,
   title = "Swap Settings",
+  privacySwapEnabled,
+  onPrivacySwapChange,
+  privacySwapDisabled = false,
 }: SettingsModalProps) => {
   const isPreset = PRESET_SLIPPAGE.includes(slippageTolerance);
   const [customInput, setCustomInput] = useState(isPreset ? "" : String(slippageTolerance));
@@ -111,6 +117,48 @@ const SettingsModal = ({
                 />
               </div>
             </div>
+            {typeof privacySwapEnabled === "boolean" && onPrivacySwapChange && (
+              <div className="mt-5 border-t border-border/50 pt-5">
+                <h4 className="text-sm text-muted-foreground mb-3">Privacy</h4>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        privacySwapEnabled
+                          ? "bg-primary/15 text-primary"
+                          : "bg-secondary text-muted-foreground"
+                      }`}
+                    >
+                      {privacySwapEnabled ? (
+                        <ShieldCheck className="h-4 w-4" />
+                      ) : (
+                        <ShieldOff className="h-4 w-4" />
+                      )}
+                    </span>
+                    <p className="text-sm font-medium text-foreground">
+                      Enable Privacy Swap
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={privacySwapEnabled}
+                    aria-label="Enable Privacy Swap"
+                    disabled={privacySwapDisabled}
+                    onClick={() => onPrivacySwapChange(!privacySwapEnabled)}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      privacySwapEnabled ? "bg-primary" : "bg-secondary"
+                    }`}
+                  >
+                    <span
+                      className={`h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                        privacySwapEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       </motion.div>

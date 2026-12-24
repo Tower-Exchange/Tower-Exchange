@@ -7,8 +7,11 @@ export const OPTIONS = handleCorsPreflight;
 export const GET = withDevApiAuth(
   "/api/public/swap/dexes",
   { requiredScope: null, computeUnits: 1 },
-  async () => {
-    return getSwapDexesResponse();
+  async (request) => {
+    const requestedChainId = Number(request.nextUrl.searchParams.get("chainId"));
+    return getSwapDexesResponse(
+      Number.isInteger(requestedChainId) ? requestedChainId : undefined,
+    );
   }
 );
 
