@@ -437,14 +437,16 @@ const ActivityTabModal = ({
     <>
       <div className="mb-5 flex items-center justify-between gap-4">
         <h2 className="text-xl font-medium text-foreground">Activity Tab</h2>
-        <button
+        <motion.button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
+          className="p-1.5 rounded-lg hover:bg-card transition-colors"
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.95 }}
           aria-label="Close activity tab"
         >
-          <X className="h-6 w-6" />
-        </button>
+          <X className="w-5 h-5 text-muted-foreground" />
+        </motion.button>
       </div>
 
       <label className="mb-5 flex h-12 items-center gap-3 rounded-lg border border-border bg-transparent px-4 text-sm text-muted-foreground focus-within:border-primary/50">
