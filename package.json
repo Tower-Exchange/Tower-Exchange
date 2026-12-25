@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "next build",
     "start": "node scripts/start-next.mjs",
     "lint": "eslint",
     "generate:invite-codes": "node scripts/generate-invite-codes.mjs",

@@ -12,7 +12,10 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@dzapio/sdk"],
+  // Hinkal's ffjavascript uses web-worker's self-referencing Node worker.
+  // Leave its Node entry external to avoid Turbopack 16.1.1 tracing it as a
+  // bundled file; the browser entry is still bundled for private swaps.
+  serverExternalPackages: ["@dzapio/sdk", "web-worker"],
   images: {
     domains: [
       "udebjfrhnwqoawziuhgu.supabase.co", // Supabase storage domain
